@@ -417,7 +417,7 @@ You are most likely on macOS. Snakemake measures memory through psutil, and macO
 Peak memory on Linux is sampled every 0.5 seconds for the first 15 seconds of a job and every 30 seconds after that, so treat it as a good number to size a request from, with headroom, rather than as an exact peak.
 
 **Q: Does pastForward support running on an HPC cluster (e.g. via Slurm or PBS)?**
-pastForward is a plain Snakemake workflow, so it should in principle work with Snakemake's [cluster/HPC execution support](https://snakemake.readthedocs.io/en/stable/executing/cluster.html) (e.g. via the Slurm or PBS [executor plugins](https://snakemake.github.io/snakemake-plugin-catalog/)), without any changes to the pipeline itself. This has not yet been specifically tested with pastForward. Testing on a Slurm-based HPC cluster is planned.
+pastForward is a plain Snakemake workflow, so it should in principle work with Snakemake's [cluster/HPC execution support](https://snakemake.readthedocs.io/en/stable/executing/cluster.html) (e.g. via the Slurm or PBS [executor plugins](https://snakemake.github.io/snakemake-plugin-catalog/)), without any changes to the pipeline itself. It has been tested on a Slurm cluster with the synthetic test project. See [Running on Slurm](slurm.md) for the setup.
 
 pastForward does ship a default memory and wall time request for every step, so jobs are not submitted without one, which on most clusters would mean being killed at the partition's default time limit. See [Running on an HPC Cluster](snakemake.md#running-on-an-hpc-cluster) for the cluster-side profile you still have to write yourself, and for why to build the conda environments on the login node first.
 

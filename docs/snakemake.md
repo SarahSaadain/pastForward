@@ -119,7 +119,7 @@ Do **not** create your own `profiles/default/` folder in your project folder to 
 
 ## Running on an HPC Cluster
 
-pastForward is a standard Snakemake workflow, so it should work with Snakemake's [cluster/HPC execution support](https://snakemake.readthedocs.io/en/stable/executing/cluster.html) (for example, Slurm or PBS) via the matching [executor plugin](https://snakemake.github.io/snakemake-plugin-catalog/), with no changes to the pipeline itself. This hasn't been specifically tested yet on a Slurm-based cluster, though that's planned. If you try it, feedback is very welcome.
+pastForward is a standard Snakemake workflow, so it should work with Snakemake's [cluster/HPC execution support](https://snakemake.readthedocs.io/en/stable/executing/cluster.html) (for example, Slurm or PBS) via the matching [executor plugin](https://snakemake.github.io/snakemake-plugin-catalog/), with no changes to the pipeline itself. It was tested on a Slurm cluster with the synthetic test project. The step-by-step setup is in [Running on Slurm](slurm.md). If you try it on another cluster, feedback is very welcome.
 
 **Every job needs a memory and a time request, and the shipped profile gives it one.** Without those, a batch system falls back to the partition's defaults, and a partition wall time is often under an hour, which kills the longer steps partway through. The [resource defaults](#resource-defaults) above cover this with a generous floor. Replace them with measured numbers (`./pastForward benchmark --emit-profile`) before a large run, because a floor that fits the small steps is not the same as a request that fits the big ones.
 

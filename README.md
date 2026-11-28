@@ -93,7 +93,7 @@ Each `run`/`dryrun`/`touch` writes a timestamped log to `logs/` in your project 
 
 Snakemake keeps track of what's already been done and only re-runs steps that are missing or out of date. To start completely over, delete the relevant `results` and `processed` folders and run the pipeline again.
 
-Want to call `snakemake` directly, tune its flags, run without the CLI wrapper, or run on an HPC cluster? See [Running with Snakemake](docs/snakemake.md).
+Want to call `snakemake` directly, tune its flags, run without the CLI wrapper, or run on an HPC cluster? See [Running with Snakemake](docs/snakemake.md). For a Slurm cluster, see [Running on Slurm](docs/slurm.md).
 
 ## Test data
 
