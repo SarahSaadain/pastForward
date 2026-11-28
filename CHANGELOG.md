@@ -86,6 +86,7 @@ All notable changes to this project will be documented in this file.
 - **ruff, snakefmt and unit tests in CI** (`lint.yml`), plus a `.pre-commit-config.yaml` that runs them and snakemake lint on every commit. All Python was reformatted once with `ruff format`.
 - **Test data workflow** (`test-data.yml`) runs the synthetic project. Started by hand only.
 - **Unit tests**: `python3 -m unittest discover tests` now finds them (it ran 0 before). The 8 tests that need snakemake moved to `tests/integration/test_cli_snakemake.py`. SCG ranking and the shared `common.smk` helpers are tested.
+- **Integration scripts find Snakemake**: `run_synthetic.sh`, `dryrun_scenarios.sh`, `module_subsets.sh` and `compare_with_ref.sh` use the `snakemake` on PATH, else activate the first env that has it: `$PF_SNAKEMAKE_ENV`, `pastforward`, `snakemake` (`tests/integration/use_snakemake_env.sh`). `tests/README.md` has a section on running the integration tests.
 - **README badges** for the Zenodo DOI and the Lint workflow.
 - **Cleanup**: `_setting()` and other `common.smk` helpers replace about 60 copied config lookups. The unused `prepare_custom_data_depth` rule and dead lines are removed. The startup log shows the Linux distro again.
 

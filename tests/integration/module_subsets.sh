@@ -9,7 +9,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 SRC="$HERE/synthetic_project"
-command -v snakemake >/dev/null || { echo "ERROR: snakemake not on PATH" >&2; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/use_snakemake_env.sh"
 WORK="$(mktemp -d -t pf_module_subsets.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 

@@ -8,7 +8,7 @@
 # shows up when Snakemake itself parses initialize.smk and builds the DAG - e.g. rule/wildcard
 # resolution through the symlinks, or Snakemake's own dry-run/onsuccess hook timing.
 #
-# Requirements: a conda environment named "snakemake" (see config/README.md). Nothing in the real
+# Requirements: Snakemake >= 9.26.1, found as in use_snakemake_env.sh. Nothing in the real
 # repo is modified - each scenario runs in its own temp directory that only symlinks workflow/.
 #
 # Usage:
@@ -18,7 +18,6 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CONDA_ENV="snakemake"
 KEEP=0
 [ "${1:-}" = "--keep" ] && KEEP=1
 
@@ -83,19 +82,9 @@ run_dryrun() {  # run_dryrun <project_dir> <log_file> -> sets $DRYRUN_EXIT
 }
 
 # -------------------------------------------------------------------------------------------
-# Activate the snakemake conda environment
+# Find snakemake
 # -------------------------------------------------------------------------------------------
-if ! command -v conda >/dev/null 2>&1; then
-  echo "ERROR: conda not found on PATH." >&2
-  exit 2
-fi
-# shellcheck disable=SC1091
-source "$(conda info --base)/etc/profile.d/conda.sh"
-if ! conda env list | awk '{print $1}' | grep -qx "$CONDA_ENV"; then
-  echo "ERROR: conda environment '$CONDA_ENV' not found. Create it per config/README.md (Snakemake >= 9.26.1)." >&2
-  exit 2
-fi
-conda activate "$CONDA_ENV"
+source "$(dirname "${BASH_SOURCE[0]}")/use_snakemake_env.sh"
 
 echo "Repo:      $REPO_ROOT"
 echo "Workspace: $WORKDIR"

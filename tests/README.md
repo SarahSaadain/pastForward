@@ -14,6 +14,22 @@ tests/
                  reads, config/ is tracked, the data is not)
 ```
 
+## Running the integration tests
+
+They need Snakemake. Every `.sh` script uses the `snakemake` on `PATH` and otherwise activates
+the first conda env that has one: `$PF_SNAKEMAKE_ENV`, `pastforward`, `snakemake`. Run from the
+repo root. The Python CLI tests do not look for an env, so activate one first.
+
+```bash
+PATH=<snakemake-env>/bin:$PATH python3 -m unittest tests/integration/test_cli_snakemake.py -v   # CLI, skips without snakemake
+tests/integration/module_subsets.sh        # dry runs of module subsets, no conda envs needed
+tests/integration/dryrun_scenarios.sh      # symlinks, locks, lint
+tests/integration/run_synthetic.sh         # real run on the synthetic project (needs conda, builds job envs)
+python3 -m unittest tests/integration/test_synthetic_run.py -v   # checks that run's results
+```
+
+Run the real run before the last line, or those tests skip. Details for each are below.
+
 All Python unit tests run with either:
 
 ```bash
@@ -140,8 +156,7 @@ tests/integration/run_synthetic.sh
 python3 -m unittest tests/integration/test_synthetic_run.py -v
 ```
 
-`run_synthetic.sh` activates the Snakemake env, drops stray job-env paths from `PATH`, and
-reuses the shared conda prefix (`~/.snakemake/pf_conda`). Extra arguments go to snakemake, e.g.
+`run_synthetic.sh` finds Snakemake as described above. It also drops stray job-env paths from `PATH` and reuses the shared conda prefix (`~/.snakemake/pf_conda`). Extra arguments go to snakemake, e.g.
 `--until <rule>`. Its header covers rerunning a step whose outputs are `temp()`.
 
 Without `tests/integration/synthetic_project/Dmel/results/` the whole file is skipped. To check another project directory,
@@ -152,7 +167,7 @@ set `PF_TEST_PROJECT=<path>`.
 Runs `tests/integration/synthetic_project/` twice in a temp dir, once with the code at a git ref
 and once with the working tree, then compares the requested outputs (BAMs by read records, JSONs
 without version lines) and prints the per-rule benchmarks of both runs. Needs the snakemake env
-activated. Exits non-zero when any output differs.
+available. Exits non-zero when any output differs.
 
 ```bash
 tests/integration/compare_with_ref.sh --cores 4 HEAD \
@@ -169,7 +184,7 @@ and builds the DAG: rule/wildcard resolution through the symlinks, and Snakemake
 hook timing (the cross-project lock is taken in `onstart:`, which dry runs and `--lint` never
 fire, see the comment on `acquire_pastforward_locks`).
 
-Requires a conda environment named `snakemake` (Snakemake >= 9.26.1, see
+Requires Snakemake >= 9.26.1 (see
 [config/README.md](../config/README.md)). The first run may be slow while Snakemake clones
 `snakemake-wrappers` into `~/.cache/snakemake` for a wrapper-based rule. That cache is reused on
 later runs.

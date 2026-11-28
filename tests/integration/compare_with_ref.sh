@@ -8,7 +8,7 @@
 # processed/ or results/, so every target is built fresh. The two runs share one conda prefix
 # (PF_CONDA_PREFIX, default ~/.snakemake/pf_conda), so envs are built only once.
 #
-# Requirements: the snakemake conda env activated (PATH alone breaks the job envs), rsync, git.
+# Requirements: snakemake in the current env, else the pastforward or snakemake env is activated, rsync, git.
 #
 # Usage (from anywhere):
 #   tests/integration/compare_with_ref.sh [--cores N] [--keep] <git-ref> [<target>...]
@@ -44,7 +44,7 @@ done
 REF="$1"; shift
 TARGETS=("$@")
 
-command -v snakemake >/dev/null || { echo "ERROR: snakemake not on PATH. Run: conda activate snakemake" >&2; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/use_snakemake_env.sh"
 git -C "$REPO_ROOT" rev-parse --verify -q "$REF^{commit}" >/dev/null || { echo "ERROR: unknown git ref: $REF" >&2; exit 2; }
 
 W="$(mktemp -d -t pf_compare.XXXXXX)"

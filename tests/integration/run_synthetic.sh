@@ -11,7 +11,8 @@
 # finds nothing to do, because its outputs are gone. Force the rule that consumes them instead.
 #
 # Environment:
-#   PF_SNAKEMAKE_ENV   conda env name or path with snakemake (default: snakemake)
+#   PF_SNAKEMAKE_ENV   conda env name or path tried first when the current env has no snakemake
+#                      (then pastforward, then snakemake)
 #   PF_CONDA_PREFIX    where job envs live (default: ~/.snakemake/pf_conda, shared with compare_with_ref.sh)
 #   PF_CORES           --cores (default: 4)
 set -euo pipefail
@@ -23,10 +24,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PATH="$(printf %s "$PATH" | tr : '\n' | grep -v '/\.snakemake/' | paste -sd:)"
 export PATH
 
-command -v conda >/dev/null || { echo "ERROR: conda not on PATH" >&2; exit 2; }
-source "$(conda info --base)/etc/profile.d/conda.sh"
-# Activate, not PATH-prepend: a prepended env bin stays first inside every job env.
-conda activate "${PF_SNAKEMAKE_ENV:-snakemake}"
+source "$(dirname "${BASH_SOURCE[0]}")/use_snakemake_env.sh"
 
 cd "$REPO_ROOT"
 exec snakemake --directory tests/integration/synthetic_project \
