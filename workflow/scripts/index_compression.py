@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 # bwa-aln and bwa-mem (.bwt .sa), bwa-mem2 (.0123 .bwt.2bit.64), minibwa (.l2b .mbw), bowtie (.ebwt), bowtie2 (.bt2) and minimap2 (.mmi) index files.
@@ -89,7 +90,12 @@ def restore_indexes(config: dict, dryrun: bool) -> None:
 
     Planning sees the same files as before, but nothing is unpacked: unpack_needed() does that
     in onstart:, only when a planned job reads an index.
+
+    A job subprocess (--target-jobs, e.g. on a Slurm node) loads the Snakefile too. It must not
+    touch indexes: its exit would delete the raw indexes that other jobs of the run still need.
     """
+    if "--target-jobs" in sys.argv:
+        return
     placeholders = []
     for gz in _archives(config):
         raw = gz.with_suffix("")

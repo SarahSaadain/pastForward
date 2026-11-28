@@ -89,6 +89,16 @@ class IndexCompressionTest(unittest.TestCase):
         self.assertFalse(self.raw.exists())  # gone after exit
         self.assertTrue(self.gz.exists())
 
+    def test_job_subprocess_does_not_remove_indexes_at_exit(self):
+        self.raw.write_text("real")
+        code = (
+            "import sys; sys.path.insert(0, %r); sys.argv = ['snakemake', '--target-jobs', 'r:x=1'];"
+            "from scripts.index_compression import restore_indexes;"
+            "restore_indexes({'species': {'Sp': {}}}, dryrun=False)"
+        ) % str(Path(__file__).resolve().parents[2] / "workflow")
+        subprocess.run([sys.executable, "-c", code], check=True)
+        self.assertTrue(self.raw.exists())
+
     def test_archives_per_mapper(self):
         self.assertEqual(index_archives("a.fa", "minimap2"), ["a.fa.mmi.gz"])
         self.assertEqual(index_archives("a.fa", "minimap2", mmi="a.mmi"), ["a.mmi.gz"])
