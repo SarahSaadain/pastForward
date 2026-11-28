@@ -23,6 +23,8 @@ rule pack_index:
         "Compressing mapping index {input}"
     shell:
         """
+        # An empty index would pack to a valid .gz that unpacks to a placeholder look-alike.
+        test -s "{input}" || {{ echo "Refusing to pack empty index {input}" >"{log}"; exit 1; }}
         pigz -p {threads} -c "{input}" >"{output}" 2>"{log}"
         touch -r "{input}" "{output}"
         """

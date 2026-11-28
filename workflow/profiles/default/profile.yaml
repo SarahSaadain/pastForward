@@ -222,5 +222,8 @@ set-resources:
     mem_mb: 4000
   index_library_for_mapping_bwa_mem3:
     mem_mb: 4000
+  # 1000 was max RSS x 1.2 of a small run and the job still died at 897 MB with more individuals.
   run_visualization_plots_of_species:
-    mem_mb: 1000
+    mem_mb: 4000
+  run_visualization_plots_of_individual:
+    mem_mb: 2000

@@ -54,6 +54,17 @@ class IndexCompressionTest(unittest.TestCase):
         self.assertEqual(self.raw.read_bytes(), b"x" * 1000)
         self.assertEqual(int(self.raw.stat().st_mtime), OLD)
 
+    def test_empty_archive_is_refused(self):
+        self.gz.write_bytes(b"")
+        with self.assertRaises(RuntimeError):
+            restore_indexes(self.cfg, dryrun=True)
+
+    def test_archive_of_empty_index_is_refused_on_unpack(self):
+        self.gz.write_bytes(gzip.compress(b""))
+        restore_indexes(self.cfg, dryrun=True)
+        with self.assertRaises(RuntimeError):
+            unpack_needed(self.cfg, [SimpleNamespace(input=[str(self.raw)])])
+
     def test_killed_run_placeholder_is_recreated_not_trusted(self):
         restore_indexes(self.cfg, dryrun=True)
         restore_indexes(self.cfg, dryrun=False)

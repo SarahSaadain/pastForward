@@ -51,6 +51,8 @@ All notable changes to this project will be documented in this file.
 
 ### Bug Fixes
 
+- **Empty mapping indexes**: `pack_index` refuses to pack a zero-byte index, and the workflow load stops with a clear error on a zero-byte `.gz` archive or one that unpacks to nothing. Before, such an archive was silently treated as a placeholder.
+- **Species plot memory**: `run_visualization_plots_of_species` asks for 4000 MB in the default profile (was 1000, the job died at 897 MB), and the individual-level plot job asks for 2000 MB.
 - **Endogenous reads had several definitions**: all outputs now count mapped reads before deduplication, out of the filtered reads that went into mapping, so they never exceed 100%. Projects with deduplication on rerun the endogenous CSV and plot once.
 - **Reads placed directly in the species folder were deleted** (since v2.2.0), and raw FastQC failed on them. Reads added there after the first run were ignored. They are now moved into `input/read_module/` on every run, and a name clash stops the run.
 - **Quality filtering `min_length` defaults to 30, as documented** (was 15). Existing outputs do not rerun. Use `--forcerun filter_reads_by_quality` to apply it.

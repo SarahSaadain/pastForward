@@ -98,6 +98,10 @@ def restore_indexes(config: dict, dryrun: bool) -> None:
         return
     placeholders = []
     for gz in _archives(config):
+        if gz.stat().st_size == 0:
+            raise RuntimeError(
+                f"Index archive {gz} is empty (a killed pack_index?). Delete it and rerun."
+            )
         raw = gz.with_suffix("")
         # An empty raw file is a placeholder left by a killed run.
         if raw.exists() and raw.stat().st_size > 0:
@@ -120,6 +124,10 @@ def unpack_needed(config: dict, jobs) -> None:
         raw = gz.with_suffix("")
         if os.path.normpath(raw) in needed and raw.stat().st_size == 0:
             _unpack(gz)
+            if raw.stat().st_size == 0:
+                raise RuntimeError(
+                    f"Unpacking {gz} gave an empty index. Delete it and rerun."
+                )
 
 
 def remove_unpacked_indexes(config: dict) -> None:
