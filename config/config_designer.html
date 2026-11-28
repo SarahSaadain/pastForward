@@ -768,7 +768,7 @@
                   <div class="opt-body" id="ca_ecmsd_adv_body">
                     <div class="field" style="margin-top:8px">
                       <label>Coverage threshold (%)</label>
-                      <input type="number" id="ca_ecmsd_cov_threshold" value="5" min="0" max="100" oninput="render()">
+                      <input type="number" id="ca_ecmsd_cov_threshold" value="10" min="0" max="100" oninput="render()">
                       <p class="hint">Default: 25. Minimum % of reference covered by reads to retain it.</p>
                     </div>
                     <div class="field">
@@ -778,7 +778,7 @@
                     </div>
                     <div class="field">
                       <label>Mapping quality</label>
-                      <input type="number" id="ca_ecmsd_mq" value="20" min="0" max="60" oninput="render()">
+                      <input type="number" id="ca_ecmsd_mq" value="0" min="0" max="60" oninput="render()">
                       <p class="hint">Default: 20. Minimum mapping quality score to include a read.</p>
                     </div>
                     <div class="field">
@@ -2362,7 +2362,7 @@ function resetDefaults() {
         taxonomic_screening: {
           execute: true,
           tools: {
-            ecmsd: { execute: true, settings: { cov_threshold: 5, top_n: 25, mapping_quality: 20, taxonomic_hierarchy: 'species' } },
+            ecmsd: { execute: true, settings: { cov_threshold: 10, top_n: 25, mapping_quality: 0, taxonomic_hierarchy: 'species' } },
             centrifuge: { execute: true, settings: { include_human_taxid: false } }
           }
         },

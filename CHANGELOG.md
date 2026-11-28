@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **ECMSD defaults follow ECMSD 1.4.0**: `tools.ecmsd.settings.cov_threshold` 5 → 10 and `mapping_quality` 20 → 0 (no MAPQ filter). ECMSD 1.4.0 keeps all best-scoring alignments and labels each call, so a MAPQ filter discards the reads its competitive assessment needs; on its 33-scenario benchmark 10 % breadth keeps truth recall at 0.96 with no wrong confident call (25 %: 0.85). Set the old values in `config.yaml` to reproduce earlier runs.
+
 - **Default mapper is bwa-mem3** (was bwa-mem2). The two indexes are not compatible. Existing projects that never set `mapper` rebuild the index and remap once. Set `mapper: "bwa-mem2"` to keep the old one. When switching between the two by hand, delete the old index and its `.gz`.
 - **DeDup heap default 2000 MB** (was 20000), with up to two retries that double it. In a test, peak memory fell from 10.8 GB to 1.2 GB with identical output. Raise `mem_mb` if the log still shows `OutOfMemoryError` after the last retry. Finished deduplication does not rerun.
 - **ECMSD `cov_threshold` default 5** (was 25), so low-coverage samples keep more references.

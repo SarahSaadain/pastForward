@@ -177,12 +177,12 @@ pipeline:
             # Optional: Path to the ECMSD database folder.
             # If not provided, the database will be auto-created via ECMSD --create-db
             #database: "resources/ecmsd_database"
-            # Minimum % of reference covered by reads to retain it (Default: 5)
-            cov_threshold: 5
+            # Minimum % of reference covered by reads to retain it (Default: 10)
+            cov_threshold: 10
             # Number of top references to generate alignment plots for (Default: 25)
             top_n: 25
-            # Minimum mapping quality score to include a read in analysis (Default: 20)
-            mapping_quality: 20
+            # Minimum mapping quality score to include a read in analysis; 0 = no MAPQ filter (Default: 0)
+            mapping_quality: 0
             # Taxonomic level for aggregating results. Options: "species", "genus", "family", "order" (Default: "species")
             taxonomic_hierarchy: "species"
         # Centrifuge tool settings for taxonomic screening

@@ -65,7 +65,7 @@ rule ecmsd_taxonomic_screening:
             "ecmsd",
             "settings",
             "cov_threshold",
-            default=5,
+            default=10,
         ),
         top_n=_setting(
             "read_module",
@@ -83,7 +83,7 @@ rule ecmsd_taxonomic_screening:
             "ecmsd",
             "settings",
             "mapping_quality",
-            default=20,
+            default=0,
         ),
         taxonomic_hierarchy=_setting(
             "read_module",
