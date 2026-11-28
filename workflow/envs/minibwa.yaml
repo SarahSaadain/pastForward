@@ -2,5 +2,5 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - minibwa
+  - minibwa=0.7
   - samtools
