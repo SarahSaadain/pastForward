@@ -44,7 +44,9 @@ rule ecmsd_taxonomic_screening:
     # ECMSD also writes {sample}_Mito_summary_{hierarchy}_{ReadLengths,Proportions}.png next to
     # the files below, but only when the sample has hits to plot - an empty result yields the
     # tables and no plots. They are deliberately not declared as outputs, so a sample with no
-    # hits does not fail the rule.
+    # hits does not fail the rule. ECMSD >= 1.4.0 also writes {sample}_Mito_calls.txt (one row
+    # per call with its status, the main result) and {sample}_Mito_reference_evidence.txt. The
+    # pipeline reads the status from the status column of the proportions table instead.
     output:
         summary="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}/{sample}/mapping/{sample}_Mito_summary.txt",
         paf="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}/{sample}/mapping/{sample}_Mito.paf.gz",
@@ -141,7 +143,8 @@ rule ecmsd_merge_hits_per_individual:
             individual=wildcards.individual,
         ),
     output:
-        "{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.tsv",
+        hits="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.tsv",
+        status="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_calls_status.tsv",
     log:
         "{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.log",
     conda:

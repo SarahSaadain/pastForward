@@ -78,6 +78,7 @@ class MultiqcInputsTestCase(unittest.TestCase):
             [
                 "Dmel/results/read_module/taxonomic_screening/centrifuge/IND001/IND001/IND001_top10_total_taxa.tsv",
                 "Dmel/results/read_module/taxonomic_screening/ecmsd/IND001_Mito_summary_hits_combined.tsv",
+                "Dmel/results/read_module/taxonomic_screening/ecmsd/IND001_Mito_calls_status.tsv",
                 "Dmel/results/read_module/reads_merged/fastqc/IND001_merged_fastqc.zip",
                 f"{REF_DIR}/preseq/IND001_genome.c_curve.txt",
                 f"{REF_DIR}/multiqc_custom_content/qualimap/IND001_genome",

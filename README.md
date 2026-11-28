@@ -117,6 +117,8 @@ cd tests/integration/real_data_project && ./pastForward check && ./pastForward r
 
 ## Reports
 
+Each species has its own folder, with its results in `{species}/results/` and intermediate files in `{species}/processed/`.
+
 pastForward generates a MultiQC report for:
 
 * each species, with all its samples together so you can compare them: `{species}/results/summary/species_level/{species}_multiqc.overall.html`

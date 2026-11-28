@@ -264,9 +264,10 @@ def _multiqc_individual_input(species, individual, references, bcftools_stats=Fa
                         f"{species}/results/read_module/taxonomic_screening/centrifuge/{individual}/{sample}/{sample}_top10_total_taxa.tsv"
                     )
             if tools.get("ecmsd", {}).get("execute", True) == True:
-                file_list.append(
-                    f"{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.tsv"
-                )
+                file_list += [
+                    f"{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.tsv",
+                    f"{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_calls_status.tsv",
+                ]
 
         # merged reads fastqc
         read_analysis = read_module.get("analysis", {})

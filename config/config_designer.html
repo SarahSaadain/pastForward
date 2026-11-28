@@ -737,7 +737,7 @@
                     <div class="field" style="margin-top:8px">
                       <label>Version source</label>
                       <select id="ca_ecmsd_vs" onchange="render()">
-                        <option value="conda" selected>conda (bioconda-packaged ecmsd=1.*)</option>
+                        <option value="conda" selected>conda (bioconda-packaged ecmsd>=1.4.0)</option>
                         <option value="latest_release">latest_release (always newest GitHub release)</option>
                         <option value="dev">dev [experimental] (tip of ECMSD's development branch)</option>
                       </select>
@@ -769,7 +769,7 @@
                     <div class="field" style="margin-top:8px">
                       <label>Coverage threshold (%)</label>
                       <input type="number" id="ca_ecmsd_cov_threshold" value="10" min="0" max="100" oninput="render()">
-                      <p class="hint">Default: 25. Minimum % of reference covered by reads to retain it.</p>
+                      <p class="hint">Default: 10. Minimum % of reference covered by reads to retain it.</p>
                     </div>
                     <div class="field">
                       <label>Top N</label>
@@ -779,7 +779,7 @@
                     <div class="field">
                       <label>Mapping quality</label>
                       <input type="number" id="ca_ecmsd_mq" value="0" min="0" max="60" oninput="render()">
-                      <p class="hint">Default: 20. Minimum mapping quality score to include a read.</p>
+                      <p class="hint">Default: 0 (no MAPQ filter). Minimum mapping quality score to include a read.</p>
                     </div>
                     <div class="field">
                       <label>Taxonomic hierarchy</label>

@@ -165,7 +165,7 @@ pipeline:
           execute: true
           settings:
             # Where to get the ECMSD binary from (Default: "conda"). Options:
-            #   "conda"          -- the bioconda-packaged ecmsd=1.* release (default)
+            #   "conda"          -- the bioconda-packaged ecmsd>=1.4.0 release (default)
             #   "latest_release" -- always side-load the newest tagged release from
             #                        https://github.com/capoony/ECMSD (unpinned by design)
             #   "dev"            -- [experimental] side-load the tip of ECMSD's "development"
