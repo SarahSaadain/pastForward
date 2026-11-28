@@ -84,7 +84,7 @@ module load Conda
 export CONDA_PKGS_DIRS=$P/conda-pkgs PF_CONDA_PREFIX=$P/pf_conda
 conda activate $P/envs/snakemake
 cd $P/pastForward
-tests/integration/run_synthetic.sh --profile ~/my_slurm_profile --jobs 20
+tests/integration/run_synthetic.sh --profile ~/my_slurm_profile --jobs 20 "$@"
 ```
 
 Submit it from `$P`, so the logs land there:
@@ -93,6 +93,9 @@ Submit it from `$P`, so the logs land there:
 cd $P
 sbatch run_synthetic.sbatch
 ```
+
+Extra arguments go to Snakemake. After a failed or killed run, fix the cause and continue with
+`sbatch run_synthetic.sbatch --rerun-incomplete`; finished steps are not repeated.
 
 The driver job asks for 1 GB and two days. Each pipeline step is submitted as its own job, with
 the memory and time requests from the shipped profile (`workflow/profiles/default/profile.yaml`).
