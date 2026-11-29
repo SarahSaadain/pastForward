@@ -432,6 +432,15 @@
           Turn on only to resume an interrupted run without reprocessing completed steps, and only when you know the
           inputs have not changed.
         </p>
+        <div class="field" style="margin-top:12px">
+          <label>Container image (.sif)</label>
+          <input type="text" id="global_container" value="" placeholder="e.g. /path/to/pastForward.sif" oninput="render()">
+        </div>
+        <p class="hint" style="margin-top:6px">
+          <span class="def-pill off" style="vertical-align:middle">Default: unset</span>
+          Absolute path to an image you built with the container build script. It is used only when you run with
+          <code>--sdm conda apptainer</code>. Leave empty to run in conda envs.
+        </p>
       </div>
     </div>
 
@@ -1835,6 +1844,7 @@ function buildYAML() {
   p(2, '# Global settings');
   p(2, 'global:');
   kv(4, 'skip_existing_files', gb('global_skip'));
+  if (gv('global_container').trim()) kv(4, 'container_image', gv('global_container').trim());
   p(0, '');
   p(2, '# Stages of the pipeline'); p(0, '');
   p(2, '# Raw reads processing');
@@ -2168,6 +2178,7 @@ function populateForm(c) {
 
   sv('project_name', c.project_name);
   sb('global_skip',  glob.skip_existing_files);
+  sv('global_container', glob.container_image || '');
 
   sb('rrp_exec',  rrp.execute);
   toggleStage('rrp_body', document.getElementById('rrp_exec'));

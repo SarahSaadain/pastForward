@@ -40,6 +40,7 @@ Only the steps that list `execute` on this page accept it. `mapping`, `sequence_
 | Setting | Default | Description |
 | --- | --- | --- |
 | `pipeline.global.skip_existing_files` | `false` | When true, output files that already exist are not requested from Snakemake, so they are never re-computed. This also means changed input files do not propagate to existing downstream outputs, which can leave results inconsistent. Keep it `false` to use Snakemake's normal re-run behaviour. |
+| `pipeline.global.container_image` | unset | Path to a `.sif` image you built with the container build script. Declares it as the Snakefile's `containerized:` image. It is used only when you run with `--sdm conda apptainer`; without the key, or without that flag, jobs run in conda envs. Give an absolute path. |
 
 ### Stage: `read_module`
 

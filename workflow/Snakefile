@@ -10,6 +10,14 @@
 include: "rules/initialize.smk"
 
 
+# Container image built by the user (workflow/scripts/container/build_image.sh). Only declared when
+# the config names one, so conda mode is unchanged. A run uses it with `--sdm conda apptainer`.
+_container_image = config.get("pipeline", {}).get("global", {}).get("container_image")
+if _container_image:
+
+    containerized: _container_image
+
+
 # species_paths.py: the onstart: hook below takes the cross-project lock for every
 # processed_dir/results_dir override, and onsuccess:/onerror: release it.
 from scripts.species_paths import acquire_pastforward_locks, release_pastforward_locks

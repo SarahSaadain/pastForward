@@ -25,6 +25,7 @@ properties:
         additionalProperties: false
         properties:
           skip_existing_files: {type: boolean}
+          container_image: {type: string, minLength: 1}
 
       read_module:
         type: object

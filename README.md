@@ -25,7 +25,7 @@ For detailed information about the processing steps, see the [Process Overview](
 
 These four steps take you from nothing to a finished run.
 
-1. **Install Conda and Snakemake, and download pastForward.** The [Setup Guide](config/README.md) walks through this step by step.
+1. **Install Conda and Snakemake, and download pastForward.** The [Setup Guide](config/README.md) walks through this step by step. The repo's `environment.yaml` holds Snakemake and the packages the `./pastForward` command needs (`conda env create -f environment.yaml`); `./pastForward install` creates the same env.
 2. **Add your species and sequencing data.** Also covered in the [Setup Guide](config/README.md#step-4-add-your-species-and-data), including how your read files need to be named.
 3. **Create a `config.yaml` file.** Every pipeline stage is on by default, so a config with a project name and a species list is enough. To change settings without editing a text file by hand, open the [Config Designer](https://sarahsaadain.github.io/pastForward/config/config_designer.html) in your browser to create your config.
 4. **Run the pipeline.** See [Running the Pipeline](#running-the-pipeline) below for the exact command.

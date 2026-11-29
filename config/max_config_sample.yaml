@@ -90,6 +90,10 @@ pipeline:
     # downstream outputs, which can leave results inconsistent. (Default: false)
     skip_existing_files: false
 
+    # Path to a .sif image you built with the container build script. Used only when
+    # you run with `--sdm conda apptainer`. Give an absolute path. (Default: unset, conda envs)
+    #container_image: /path/to/pastForward.sif
+
   # Stages of the pipeline
 
   # Raw reads processing
