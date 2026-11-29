@@ -1,5 +1,3 @@
-import pandas as pd
-
 ####################################################
 # Snakemake rules
 ####################################################
@@ -93,24 +91,12 @@ rule combine_counts_per_species:
         counts="{species}/results/read_module/statistics/{species}_reads_counts.csv",
     log:
         "{species}/results/read_module/statistics/{species}_reads_counts.log",
-    run:
-        pd.concat(
-            [
-                pd.read_csv(
-                    f,
-                    header=None,
-                    names=[
-                        "reads_file",
-                        "individual",
-                        "raw_count",
-                        "adapter_removed_count",
-                        "quality_filtered_count",
-                    ],
-                )
-                for f in input
-            ],
-            ignore_index=True,
-        ).to_csv(output.counts, index=False)
+    conda:
+        "../../../../envs/python_and_r.yaml"
+    message:
+        "Combining read counts for species {wildcards.species}"
+    script:
+        "../../../../scripts/read_module/analytics/statistics/combine_counts_per_species.py"
 
 
 # Rule: Split adapter-removed reads into merged, unmerged and unpaired reads
