@@ -8,8 +8,8 @@ tests/
                  module_subsets.sh (read only, read+ref, ref only, reveal only),
                  compare_with_ref.sh (old code vs working tree on the synthetic project),
                  run_synthetic.sh (real run on the synthetic project),
-                 and synthetic_project/ (a small project with known answers) with
-                 test_synthetic_run.py that checks its results,
+                 test_synthetic_run.py (checks the results of the synthetic project
+                 in ../.test/, a small project with known answers),
                  and real_data_project/ (tier 2: download_full_test.sh fetches real
                  reads, config/ is tracked, the data is not)
 ```
@@ -52,10 +52,10 @@ exceptions:
   ```
 
   CI installs Snakemake, so they always run there.
-- `test_synthetic_run.py` (below) checks the output of a finished pipeline run on `tests/integration/synthetic_project/`.
+- `test_synthetic_run.py` (below) checks the output of a finished pipeline run on `.test/`.
   It skips itself when that output is missing.
 - `integration/module_subsets.sh` dry-runs the synthetic project with only some modules on. The
-  subset configs are in `synthetic_project/config/subsets/` and are layered over `config.yaml`
+  subset configs are in `.test/config/subsets/` and are layered over `config.yaml`
   with `--configfile`. It needs only Snakemake on PATH, no conda envs.
 - `dryrun_scenarios.sh` (below) is a slower, separate integration check.
 
@@ -136,9 +136,9 @@ skipping, the cross-project lock (fresh acquire, stale takeover, foreign-host re
 release, releasing already-taken locks when a later one conflicts), and that the load-time
 symlink setup takes no lock.
 
-## `test_synthetic_run.py`: known answers from the `tests/integration/synthetic_project/` run
+## `test_synthetic_run.py`: known answers from the `.test/` run
 
-`tests/integration/synthetic_project/` is a small synthetic project. Its reads were simulated with known answers. HistA is a
+`.test/` is a small synthetic project. Its reads were simulated with known answers. HistA is a
 historical sample and ModB a modern one. The tests check that a finished run reproduces them:
 
 - damage: HistA has C>T at the 5' end that drops inward, ModB has none (mapDamage)
@@ -150,7 +150,7 @@ historical sample and ModB a modern one. The tests check that a finished run rep
 
 Values are checked against ranges, not exact numbers, so tool updates do not break them.
 
-Run the pipeline on `tests/integration/synthetic_project/` first, then run the tests:
+Run the pipeline on `.test/` first, then run the tests:
 
 ```bash
 tests/integration/run_synthetic.sh
@@ -160,12 +160,12 @@ python3 -m unittest tests/integration/test_synthetic_run.py -v
 `run_synthetic.sh` finds Snakemake as described above. It also drops stray job-env paths from `PATH` and reuses the shared conda prefix (`~/.snakemake/pf_conda`). Extra arguments go to snakemake, e.g.
 `--until <rule>`. Its header covers rerunning a step whose outputs are `temp()`.
 
-Without `tests/integration/synthetic_project/Dmel/results/` the whole file is skipped. To check another project directory,
+Without `.test/Dmel/results/` the whole file is skipped. To check another project directory,
 set `PF_TEST_PROJECT=<path>`.
 
 ## `compare_with_ref.sh`: old code vs working tree
 
-Runs `tests/integration/synthetic_project/` twice in a temp dir, once with the code at a git ref
+Runs `.test/` twice in a temp dir, once with the code at a git ref
 and once with the working tree, then compares the requested outputs (BAMs by read records, JSONs
 without version lines) and prints the per-rule benchmarks of both runs. Needs the snakemake env
 available. Exits non-zero when any output differs.

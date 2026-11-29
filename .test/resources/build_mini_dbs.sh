@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuild the two mini screening databases of the tier-1 test set from pinned NCBI accessions:
 #   ecmsd_mini/       the 3 files pastForward checks for (masked taxid-named mitogenomes + taxdump)
-#   centrifuge_mini/  mini.{1,2,3}.cf, set as centrifuge.settings.index in tests/integration/synthetic_project/config/config.yaml
+#   centrifuge_mini/  mini.{1,2,3}.cf, set as centrifuge.settings.index in .test/config/config.yaml
 # Needs curl, unzip, python3, bbmask.sh (in the ECMSD env, workflow/envs/ecmsd.yaml) and
 # centrifuge-build (build it with the env from workflow/envs/centrifuge.yaml: the index format can
 # change between Centrifuge versions). Both must be on PATH.

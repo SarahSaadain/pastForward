@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dry-runs the synthetic project with only some modules switched on, one config per subset in
-# synthetic_project/config/subsets/. Each subset is layered over config/config.yaml with
+# .test/config/subsets/. Each subset is layered over config/config.yaml with
 # --configfile. Checks that the run plans, and that jobs of switched-off modules stay out.
 # No conda envs are built, so it needs only Snakemake on PATH.
 #
@@ -8,7 +8,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-SRC="$HERE/synthetic_project"
+SRC="$REPO_ROOT/.test"
 source "$(dirname "${BASH_SOURCE[0]}")/use_snakemake_env.sh"
 WORK="$(mktemp -d -t pf_module_subsets.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT

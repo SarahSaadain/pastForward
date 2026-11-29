@@ -9,7 +9,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-SRC="$HERE/synthetic_project"
+SRC="$REPO_ROOT/.test"
 source "$HERE/use_snakemake_env.sh"
 P="$(mktemp -d -t pf_gc_correction.XXXXXX)"
 trap 'rm -rf "$P"' EXIT

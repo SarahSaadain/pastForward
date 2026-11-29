@@ -109,7 +109,7 @@ seff <jobid>                         # CPU and memory use, once the job has fini
 tail -f $P/pf_synth.err              # Snakemake progress: "N of M steps (X%) done"
 ```
 
-Snakemake's own log is in `pastForward/tests/integration/synthetic_project/.snakemake/log/`.
+Snakemake's own log is in `pastForward/.test/.snakemake/log/`.
 
 ## 6. Check the results
 

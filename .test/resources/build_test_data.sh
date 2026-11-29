@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild the whole tier-1 test set in tests/integration/synthetic_project/ from pinned public sequences:
+# Rebuild the whole tier-1 test set in .test/ from pinned public sequences:
 # reference, TE library, SCGs, simulated reads (simulate_reads.py) and both mini databases
 # (build_mini_dbs.sh). Needs curl and python3 here, plus what build_mini_dbs.sh lists.
 # The built files are committed, so a test run never needs this script or the network.

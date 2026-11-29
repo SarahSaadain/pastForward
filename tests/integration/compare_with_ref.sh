@@ -4,7 +4,7 @@
 # tree (uncommitted changes included), then compares the requested output files and the
 # per-rule benchmarks. Use it to show that a change keeps outputs identical, or to time it.
 #
-# Each run gets its own copy of tests/integration/synthetic_project/ in a temp dir, without
+# Each run gets its own copy of .test/ in a temp dir, without
 # processed/ or results/, so every target is built fresh. The two runs share one conda prefix
 # (PF_CONDA_PREFIX, default ~/.snakemake/pf_conda), so envs are built only once.
 #
@@ -27,7 +27,7 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-PROJECT="$REPO_ROOT/tests/integration/synthetic_project"
+PROJECT="$REPO_ROOT/.test"
 CONDA_PREFIX_DIR="${PF_CONDA_PREFIX:-$HOME/.snakemake/pf_conda}"
 CORES=2
 KEEP=0

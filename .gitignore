@@ -19,12 +19,12 @@ tests/unit/fixtures/
 # leading slash, so it matches at any depth. The shipped workflow profile is named profile.yaml
 # so this pattern does not swallow it.
 config.yaml
-# Tier-1 test project (tests/integration/synthetic_project/): its config is part of the repo, its run outputs are not.
-!tests/integration/synthetic_project/config/config.yaml
-tests/integration/synthetic_project/logs/
-tests/integration/synthetic_project/Dmel/processed/
-tests/integration/synthetic_project/Dmel/results/
-tests/integration/synthetic_project/resources/tool_versions/
+# Tier-1 test project (.test/): its config is part of the repo, its run outputs are not.
+!.test/config/config.yaml
+.test/logs/
+.test/Dmel/processed/
+.test/Dmel/results/
+.test/resources/tool_versions/
 # Tier-2 test project (tests/integration/real_data_project/): only its config is tracked, the downloaded data and outputs are not.
 tests/integration/real_data_project/*
 !tests/integration/real_data_project/download_full_test.sh

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real (non-dry) pipeline run on tests/integration/synthetic_project/, with the environment set up
+# Real (non-dry) pipeline run on .test/, with the environment set up
 # the way job envs need it. Extra arguments go straight to snakemake.
 #
 # Usage:
@@ -27,7 +27,7 @@ export PATH
 source "$(dirname "${BASH_SOURCE[0]}")/use_snakemake_env.sh"
 
 cd "$REPO_ROOT"
-exec snakemake --directory tests/integration/synthetic_project \
+exec snakemake --directory .test \
   --cores "${PF_CORES:-4}" \
   --software-deployment-method conda \
   --conda-prefix "${PF_CONDA_PREFIX:-$HOME/.snakemake/pf_conda}" \

@@ -1,9 +1,9 @@
-"""End-to-end checks on a finished run of the `tests/integration/synthetic_project/` synthetic project.
+"""End-to-end checks on a finished run of the `.test/` synthetic project.
 
-The `tests/integration/synthetic_project/` reads were simulated with known answers (damage, duplication,
+The `.test/` reads were simulated with known answers (damage, duplication,
 contamination, TE copy numbers). These tests check that the pipeline output
-reproduces them. Run the pipeline on `tests/integration/synthetic_project/` first, see tests/README.md.
-Set PF_TEST_PROJECT to check a project directory other than `tests/integration/synthetic_project/`.
+reproduces them. Run the pipeline on `.test/` first, see tests/README.md.
+Set PF_TEST_PROJECT to check a project directory other than `.test/`.
 """
 
 import csv
@@ -13,8 +13,7 @@ import unittest
 from pathlib import Path
 
 PROJECT = Path(
-    os.environ.get("PF_TEST_PROJECT")
-    or Path(__file__).resolve().parent / "synthetic_project"
+    os.environ.get("PF_TEST_PROJECT") or Path(__file__).resolve().parents[2] / ".test"
 )
 RESULTS = PROJECT / "Dmel" / "results"
 
@@ -22,7 +21,7 @@ RESULTS = PROJECT / "Dmel" / "results"
 def setUpModule():
     if not RESULTS.is_dir():
         raise unittest.SkipTest(
-            f"{RESULTS} not found. Run the pipeline on tests/integration/synthetic_project/ first: "
+            f"{RESULTS} not found. Run the pipeline on .test/ first: "
             "tests/integration/run_synthetic.sh"
         )
 
