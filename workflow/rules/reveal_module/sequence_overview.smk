@@ -5,10 +5,68 @@
 _comp_execute = _setting(
     "reveal_module", "mapping", "settings", "competitive_mapping", default=False
 )
+_bam2so_mapqth = _setting(
+    "reveal_module",
+    "sequence_overview",
+    "settings",
+    "mapping_quality_threshold",
+    default=5,
+)
+
+_SCG_CANDIDATES = "{species}/processed/reveal_module/scg/{species}_scg_library.fasta"
+_GC_MODEL = "{species}/processed/reveal_module/scg/gc_model/{individual}_gcmodel.tsv"
 
 ####################################################
 # Snakemake rules
 ####################################################
+
+
+# Built once here: pysam would otherwise write it from every parallel fit_gc_model job.
+rule index_scg_candidates_with_samtools:
+    input:
+        _SCG_CANDIDATES,
+    output:
+        f"{_SCG_CANDIDATES}.fai",
+    log:
+        f"{_SCG_CANDIDATES}.fai.log",
+    params:
+        extra="",
+    wrapper:
+        f"{WRAPPER_VERSION}/bio/samtools/faidx"
+
+
+# GC bias curve of one sample, fitted on the reads of all BUSCO SCG candidates (wider GC range
+# than the top SCGs). bam2so applies it with --gc-model-in. The candidate BAM may stay temp:
+# Snakemake removes it only after this rule has read it.
+rule fit_gc_model:
+    input:
+        bam="{species}/processed/reveal_module/scg/reads_mapped/{individual}_scg_library.sorted.bam",
+        bai="{species}/processed/reveal_module/scg/reads_mapped/{individual}_scg_library.sorted.bam.bai",
+        fasta=_SCG_CANDIDATES,
+        fai=f"{_SCG_CANDIDATES}.fai",
+    output:
+        model=_GC_MODEL,
+        bed=temp(
+            "{species}/processed/reveal_module/scg/gc_model/{individual}_candidates.bed"
+        ),
+    log:
+        "{species}/processed/reveal_module/scg/gc_model/{individual}_gcmodel.log",
+    conda:
+        REVEAL_CONDA_ENV
+    params:
+        mapqth=_bam2so_mapqth,
+    message:
+        "Fitting the GC model for {wildcards.individual} of {wildcards.species}"
+    shell:
+        """
+        awk -v OFS='\t' '{{print $1, 0, $2}}' "{input.fai}" >"{output.bed}"
+        REVEAL gcmodel \
+            --infile "{input.bam}" \
+            --fasta "{input.fasta}" \
+            --bed "{output.bed}" \
+            --mapqth {params.mapqth} \
+            --outfile "{output.model}" >"{log}" 2>&1
+        """
 
 
 rule determine_visualization_of_individual_bam_to_so:
@@ -19,6 +77,10 @@ rule determine_visualization_of_individual_bam_to_so:
             if _comp_execute
             else f"{wildcards.species}/processed/reveal_module/{wildcards.feature_library}/library/{wildcards.feature_library}_and_scg.suffixed.fasta"
         ),
+        # fitted model; none: run uncorrected (warned at startup)
+        gc_model=lambda wildcards: (
+            get_gc_model_for_individual(wildcards.species, wildcards.individual) or []
+        ),
     output:
         coverage=temp(
             "{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_coverage.tsv"
@@ -28,12 +90,9 @@ rule determine_visualization_of_individual_bam_to_so:
     conda:
         REVEAL_CONDA_ENV
     params:
-        mapqth=lambda _: _setting(
-            "reveal_module",
-            "sequence_overview",
-            "settings",
-            "mapping_quality_threshold",
-            default=5,
+        mapqth=_bam2so_mapqth,
+        gc_model=lambda wildcards, input: (
+            f'--gc-model-in "{input.gc_model}"' if input.gc_model else ""
         ),
         mc_snp=lambda _: _setting(
             "reveal_module",
@@ -76,6 +135,7 @@ rule determine_visualization_of_individual_bam_to_so:
             --mf-snp {params.mf_snp} \
             --mc-indel {params.mc_indel} \
             --mf-indel {params.mf_indel} \
+            {params.gc_model} \
             2>"{log}"
         """
 

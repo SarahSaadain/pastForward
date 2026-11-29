@@ -22,8 +22,10 @@ N_INDIVIDUALS = 6
 NORMAL_GENES = [f"normal_{i}" for i in range(8)]
 
 
-def gene_stats(depth):
+def gene_stats(depth, spike_frac=0.0):
     return {
+        "window_median_depth": float(depth),
+        "spike_frac": spike_frac,
         "min_depth": int(depth * 0.5),
         "avg_depth": float(depth),
         "median_depth": float(depth),
@@ -46,6 +48,8 @@ def fixture():
             for n, g in enumerate(NORMAL_GENES)
         }
         stats["double"] = gene_stats(2 * base)
+        stats["spiked_10"] = gene_stats(base, 0.10)
+        stats["spiked_28"] = gene_stats(base, 0.28)
         stats["half_in_some"] = gene_stats(base * (0.5 if i % 2 else 1.0))
         data[f"ind{i}_scg_stats.json"] = stats
     return data
@@ -64,6 +68,27 @@ class ScgRankingTest(unittest.TestCase):
 
     def test_half_depth_in_some_individuals_ranks_below_normal_genes(self):
         self.assert_below_all_normal("half_in_some")
+
+    def test_spike_penalty_grows_with_spike_fraction(self):
+        self.assertLess(self.ranked.index("spiked_10"), self.ranked.index("spiked_28"))
+        self.assert_below_all_normal("spiked_28")
+
+
+class WindowStatsTest(unittest.TestCase):
+    def test_wide_spike_is_flagged_against_global_baseline(self):
+        import numpy as np
+
+        from scripts.reveal_module.scg.compute_scg_stats_for_bam import add_window_stats
+
+        flat = np.full(2500, 10)
+        spiked = flat.copy()
+        spiked[:1500] = 200  # 60 % of windows, would raise a per-gene median
+        depths = {f"g{i}": flat for i in range(5)} | {"spiky": spiked}
+        stats = {c: {} for c in depths}
+        add_window_stats(stats, depths)
+        self.assertEqual(stats["g0"]["spike_frac"], 0.0)
+        self.assertAlmostEqual(stats["spiky"]["spike_frac"], 0.6)
+        self.assertEqual(stats["g0"]["window_median_depth"], 10.0)
 
 
 if __name__ == "__main__":

@@ -1556,6 +1556,13 @@
                 <input type="number" id="viz_mf_indel" value="0.01" min="0" max="1" step="0.001" oninput="render()">
                 <span style="font-size:.68rem;color:var(--text-muted);margin-top:3px;display:block">Minimum allele frequency (0–1) for an indel call (Default: 0.01)</span>
               </div>
+              <div class="toggle-wrap" style="margin-top:8px">
+                <label class="toggle">
+                  <input type="checkbox" id="viz_gc_correction" checked onchange="render()">
+                  <span class="slider"></span>
+                </label>
+                <label class="lbl" for="viz_gc_correction">GC correction <span style="color:var(--text-muted);font-size:.75em">(default: on — fits one per sample on all BUSCO SCG candidates; skipped with a warning when the SCG selector does not run)</span></label>
+              </div>
 
               <p style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin:14px 0 8px;border-top:1px solid var(--border);padding-top:12px">Normalisation (normalize-so)</p>
               <div class="field">
@@ -1570,10 +1577,10 @@
               </div>
               <div class="toggle-wrap" style="margin-top:8px">
                 <label class="toggle">
-                  <input type="checkbox" id="viz_skip_low_cov" onchange="render()">
+                  <input type="checkbox" id="viz_skip_low_cov" checked onchange="render()">
                   <span class="slider"></span>
                 </label>
-                <label class="lbl" for="viz_skip_low_cov">Skip individuals with too-low SCG coverage to normalize <span style="color:var(--text-muted);font-size:.75em">(default: off — otherwise a single low-coverage individual fails the species-level comparison/plot; excluded individuals are listed in <code>*_excluded_individuals.tsv</code>)</span></label>
+                <label class="lbl" for="viz_skip_low_cov">Skip individuals with too-low SCG coverage to normalize <span style="color:var(--text-muted);font-size:.75em">(default: on — turn off to make a single low-coverage individual fail the species-level comparison/plot; excluded individuals are listed in <code>*_excluded_individuals.tsv</code>)</span></label>
               </div>
             </div>
             </div><!-- /.adv-content -->
@@ -2011,6 +2018,7 @@ function buildYAML() {
   kv(8, 'minimum_frequency_snp',     parseFloat(gv('viz_mf_snp')));
   kv(8, 'minimum_count_indel',       gn('viz_mc_indel'));
   kv(8, 'minimum_frequency_indel',   parseFloat(gv('viz_mf_indel')));
+  kv(8, 'gc_correction',             gb('viz_gc_correction'));
   p(4, 'normalization:');
   p(6, 'settings:');
   kv(8, 'end_distance',    gn('viz_end_dist'));
@@ -2315,6 +2323,7 @@ function populateForm(c) {
   sv('viz_mf_snp',          sos.minimum_frequency_snp       != null ? sos.minimum_frequency_snp       : 0.1);
   sv('viz_mc_indel',        sos.minimum_count_indel         != null ? sos.minimum_count_indel         : 3);
   sv('viz_mf_indel',        sos.minimum_frequency_indel     != null ? sos.minimum_frequency_indel     : 0.01);
+  sb('viz_gc_correction',   sos.gc_correction);
   sv('viz_end_dist',        norms.end_distance               != null ? norms.end_distance               : 100);
   sv('viz_excl_quant',      norms.exclude_quantile           != null ? norms.exclude_quantile           : 25);
   sb('viz_skip_low_cov',    norms.skip_low_coverage_individuals);
@@ -2381,7 +2390,7 @@ function resetDefaults() {
         scg_selector: { execute: true, settings: { num_top_scgs: 20, min_length_scg: 4000, max_length_scg: 8000 } },
         mapping: { settings: { mapper: 'bwa-mem3' } },
         analysis: { execute: true, settings: { coverage_analysis: true, snp_analysis: false, indel_analysis: false } },
-        sequence_overview: { settings: { mapping_quality_threshold: 5, minimum_count_snp: 5, minimum_frequency_snp: 0.1, minimum_count_indel: 3, minimum_frequency_indel: 0.01 } },
+        sequence_overview: { settings: { mapping_quality_threshold: 5, minimum_count_snp: 5, minimum_frequency_snp: 0.1, minimum_count_indel: 3, minimum_frequency_indel: 0.01, gc_correction: true } },
         normalization: { settings: { end_distance: 100, exclude_quantile: 25 } },
         visualization: { execute: true, settings: { individual_plots: 'skip', comparison_plots: 'plot', y_axis_log_scale_threshold_individual: 25, y_axis_log_scale_threshold_species: 25, visualization_bin_size: 'target:5000' } }
       },

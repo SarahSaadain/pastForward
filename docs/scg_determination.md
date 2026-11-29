@@ -43,6 +43,8 @@ Per-individual merged reads (`reads_merged/{individual}.fastq.gz`) are mapped to
 | **Average depth** | Mean read depth across all positions |
 | **Median depth** | Median read depth across all positions |
 | **Max depth** | Peak pile-up at any single position |
+| **Window median depth** | Median of the 250 bp window means (REVEAL's window rules). Used for the baseline and depth ratios, because a per-base median sticks to an integer at 1-3x |
+| **Spike fraction** | Share of 250 bp windows above `3 × baseline + 5`, where the baseline is the median over all SCGs of their window median (REVEAL's multi-copy rule) |
 | **Covered bases** | Number of positions with depth > 0 |
 | **Breadth** | Fraction of positions covered by ≥ 1 read (`covered_bases / length`) |
 
@@ -60,16 +62,16 @@ Stats are stored as per-individual JSON files in `{species}/processed/reveal_mod
 
 Individuals in a dataset are rarely sequenced to the same depth. Comparing raw depths across a 2× and a 30× sample would distort every metric: the high-coverage individual would dominate peak values, and mean depths would be meaningless averages of incompatible scales.
 
-Before scoring, each individual's sequencing depth is accounted for by computing a **per-individual baseline**, the median depth across all candidate SCGs for that individual:
+Before scoring, each individual's sequencing depth is accounted for by computing a **per-individual baseline**, the median over all candidate SCGs of the window median depth for that individual:
 
 ```text
-baseline_i = median(scg_median_depth for all SCGs, individual i)
+baseline_i = median(scg_window_median_depth for all SCGs, individual i)
 ```
 
 Each SCG's depth is then expressed as a **depth ratio** relative to that baseline:
 
 ```text
-depth_ratio_i = scg_median_depth_i / baseline_i
+depth_ratio_i = scg_window_median_depth_i / baseline_i
 ```
 
 A depth ratio of 1.0 means the SCG is covered exactly as expected for that individual's overall sequencing depth. All depth-based metrics used in scoring are computed from these ratios, so they can be compared across individuals no matter the absolute coverage level.
@@ -122,13 +124,23 @@ SCGs that are consistently over-represented relative to the bulk are likely not 
 
 ![Depth Consistency Scoring](img/curve_depth_consistency.png)
 
+### Spike penalty (`score_spike`)
+
+`score_depth_variation` sees only the single deepest base, so a gene with 28 % of its windows spiked scores like one with 10 % if the peaks are equally tall. `score_spike` counts the spiked windows instead:
+
+```text
+score_spike = exp(−mean_spike_frac / 0.1)
+```
+
+`mean_spike_frac` is the mean over individuals (paralog spikes are genomic, so they show in every sample). 10 % spiked scores 0.37, 28 % scores 0.06. The spike threshold uses the sample-wide baseline, not the gene's own median, because a gene that is mostly spike would otherwise raise its own threshold and look clean. 250 bp windows dilute narrow pile-ups, so `score_depth_variation` stays for those. The decay of 0.1 is a proposal, not calibrated on real data.
+
 ### Final score
 
 ```text
-score = score_breadth + score_depth_variation + score_depth_consistency
+score = score_breadth + score_depth_variation + score_depth_consistency + score_spike
 ```
 
-`score_breadth` and `score_depth_variation` evaluate each SCG on its own. `score_depth_consistency` evaluates it relative to the full SCG population.
+`score_breadth`, `score_depth_variation` and `score_spike` evaluate each SCG on its own. `score_depth_consistency` evaluates it relative to the full SCG population.
 
 ---
 
@@ -142,4 +154,4 @@ score = score_breadth + score_depth_variation + score_depth_consistency
 | `{species}/processed/reveal_module/scg/{species}_relevant_scg.txt` | Plain list of retained SCG IDs |
 | `{species}/processed/reveal_module/scg/{species}_relevant_scg.bed` | BED file of retained SCG regions |
 
-If an individual's SCG coverage is still too low for REVEAL to normalize against (e.g. `Insufficient coverage to normalize: ...% of single-copy-gene positions have zero read depth`), set `pipeline.reveal_module.normalization.settings.skip_low_coverage_individuals: true` to exclude that individual from the normalized comparison/plots instead of failing the whole species. Excluded individuals are listed, with the reason, in `{species}/results/reveal_module/{feature_library}/visualization/species_level/{species}_{feature_library}_excluded_individuals.tsv`.
+If an individual's SCG coverage is still too low for REVEAL to normalize against, REVEAL stops. It says `Insufficient coverage to normalize` when the SCGs have no reads, and `Sample rejected: SCG depth ... is below --min-depth` when the raw SCG depth is below 0.5x (REVEAL >= 1.2.0). By default (`pipeline.reveal_module.normalization.settings.skip_low_coverage_individuals: true`) that individual is excluded from the normalized comparison/plots instead of failing the whole species. Set it to `false` to make it fail. Excluded individuals are listed, with the reason, in `{species}/results/reveal_module/{feature_library}/visualization/species_level/{species}_{feature_library}_excluded_individuals.tsv`.

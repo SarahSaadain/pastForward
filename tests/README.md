@@ -4,7 +4,7 @@
 tests/
   unit/          fast pure-Python tests, no Snakemake or conda. Plus their helpers
                  (pf_test_library.py, build_test_library.py) and fixtures/
-  integration/   needs Snakemake: test_cli_snakemake.py, dryrun_scenarios.sh,
+  integration/   needs Snakemake: test_cli_snakemake.py, dryrun_scenarios.sh, gc_correction_dryrun.sh,
                  module_subsets.sh (read only, read+ref, ref only, reveal only),
                  compare_with_ref.sh (old code vs working tree on the synthetic project),
                  run_synthetic.sh (real run on the synthetic project),
@@ -23,6 +23,7 @@ repo root. The Python CLI tests do not look for an env, so activate one first.
 ```bash
 PATH=<snakemake-env>/bin:$PATH python3 -m unittest tests/integration/test_cli_snakemake.py -v   # CLI, skips without snakemake
 tests/integration/module_subsets.sh        # dry runs of module subsets, no conda envs needed
+tests/integration/gc_correction_dryrun.sh  # dry runs of gc_correction: user SCGs, provided model, selector
 tests/integration/dryrun_scenarios.sh      # symlinks, locks, lint
 tests/integration/run_synthetic.sh         # real run on the synthetic project (needs conda, builds job envs)
 python3 -m unittest tests/integration/test_synthetic_run.py -v   # checks that run's results

@@ -39,7 +39,9 @@ rule prepare_visualization_plotables_of_individual:
 
 rule run_visualization_plots_of_individual:
     input:
-        "{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_plotable",
+        plotable="{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_plotable",
+        # copy number with its 95 % interval (accuracy band) and the SCG depth
+        stats="{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_coverage.normalized.stats.tsv",
     output:
         directory(
             "{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_plots"
@@ -61,14 +63,20 @@ rule run_visualization_plots_of_individual:
         "Running REVEAL visualization for {wildcards.individual} of {wildcards.species}."
     shell:
         """
-        REVEAL plot --folder "{input}" --outdir "{output}" --log {params.log_threshhold} --threads {threads} >"{log}" 2>&1
+        REVEAL plot --folder "{input.plotable}" --stats "{input.stats}" --outdir "{output}" --log {params.log_threshhold} --threads {threads} >"{log}" 2>&1
         """
 
 
 rule run_visualization_plots_of_species:
     input:
-        lambda wildcards: expand(
+        plotables=lambda wildcards: expand(
             "{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_plotable",
+            species=wildcards.species,
+            feature_library=wildcards.feature_library,
+            individual=get_individuals_for_species(wildcards.species),
+        ),
+        stats=lambda wildcards: expand(
+            "{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_coverage.normalized.stats.tsv",
             species=wildcards.species,
             feature_library=wildcards.feature_library,
             individual=get_individuals_for_species(wildcards.species),
@@ -99,7 +107,7 @@ rule run_visualization_plots_of_species:
         "Running REVEAL visualization for {wildcards.species}."
     shell:
         """
-        REVEAL plot --folders {input} --outdir "{output.plots}" --merged-dir "{output.merged}" --log {params.log_threshhold} --threads {threads} >"{log}" 2>&1
+        REVEAL plot --folders {input.plotables} --stats {input.stats} --outdir "{output.plots}" --merged-dir "{output.merged}" --log {params.log_threshhold} --threads {threads} >"{log}" 2>&1
         """
 
 

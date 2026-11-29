@@ -809,6 +809,26 @@ def should_auto_determine_scg(species):
 
 
 # -----------------------------------------------------------------------------------------------
+# GC model for an individual's bam2so run, or None (run uncorrected): fitted by fit_gc_model
+# on the SCG selector's candidate BAM, if the selector runs.
+# Never fitted on the top SCGs alone: they cannot see GC values outside their own range.
+def get_gc_model_for_individual(species, individual):
+    if (
+        not config.get("pipeline", {})
+        .get("reveal_module", {})
+        .get("sequence_overview", {})
+        .get("settings", {})
+        .get("gc_correction", True)
+    ):
+        return None
+    if should_auto_determine_scg(species):
+        return (
+            f"{species}/processed/reveal_module/scg/gc_model/{individual}_gcmodel.tsv"
+        )
+    return None
+
+
+# -----------------------------------------------------------------------------------------------
 # Return the SCG library ID to use: user-provided ID or the auto-determined sentinel.
 def get_effective_scg_library_id_for_species(species):
     user_scgs = get_scg_library_file_list_for_species(species)

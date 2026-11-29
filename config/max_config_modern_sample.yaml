@@ -468,8 +468,8 @@ pipeline:
         exclude_quantile: 25
         # When an individual's SCG coverage is too low to normalize, exclude that
         # individual instead of failing the whole species-level comparison/plot.
-        # Excluded individuals are listed in *_excluded_individuals.tsv (Default: false)
-        skip_low_coverage_individuals: false
+        # Excluded individuals are listed in *_excluded_individuals.tsv (Default: true)
+        skip_low_coverage_individuals: true
 
     visualization:
       # When true, this sub-stage will be executed (Default: true)

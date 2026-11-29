@@ -276,6 +276,7 @@ properties:
                   minimum_frequency_snp: {type: number}
                   minimum_count_indel: {type: integer}
                   minimum_frequency_indel: {type: number}
+                  gc_correction: {type: boolean}
           normalization:
             type: object
             additionalProperties: false

@@ -56,6 +56,22 @@ def get_expected_output_reveal_module_processing(species):
         )
         return all_inputs
 
+    gc_correction = (
+        reveal_cfg.get("sequence_overview", {})
+        .get("settings", {})
+        .get("gc_correction", True)
+    )
+    no_gc_model = [
+        ind
+        for ind in get_individuals_for_species(species)
+        if get_gc_model_for_individual(species, ind) is None
+    ]
+    if gc_correction and no_gc_model:
+        logging.warning(
+            f"{species}: no GC model for {', '.join(no_gc_model)}, so REVEAL runs without GC "
+            f"correction for them. A model is fitted only when the SCG selector picks the SCGs."
+        )
+
     visualization_settings = reveal_cfg.get("visualization", {}).get("settings", {})
     analysis_active = reveal_cfg.get("analysis", {}).get("execute", True)
     analysis_settings = reveal_cfg.get("analysis", {}).get("settings", {})
@@ -86,7 +102,7 @@ def get_expected_output_reveal_module_processing(species):
     skip_low_coverage_individuals = (
         reveal_cfg.get("normalization", {})
         .get("settings", {})
-        .get("skip_low_coverage_individuals", False)
+        .get("skip_low_coverage_individuals", True)
     )
 
     if (

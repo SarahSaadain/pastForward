@@ -26,6 +26,7 @@ rule calculate_visualization_normalized_stats_of_individual:
     input:
         coverage="{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_coverage.normalized.tsv.gz",
         exclusion_reason="{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_coverage.normalized.exclusion_reason.txt",
+        report="{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_coverage.normalized.report.tsv",
     output:
         stats="{species}/results/reveal_module/{feature_library}/visualization/individual_level/{individual}_coverage.normalized.stats.tsv",
     log:
@@ -43,6 +44,7 @@ rule calculate_visualization_normalized_stats_of_individual:
             REVEAL covstats \
                 --so "{input.coverage}" \
                 --outfile "{output.stats}" \
+                --norm-report "{input.report}" \
                 --sample-id "{wildcards.individual}" >"{log}" 2>&1
         fi
         """

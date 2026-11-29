@@ -497,6 +497,10 @@ pipeline:
         minimum_count_indel: 3
         # Minimum frequency of indels to call an indel (Default: 0.01)
         minimum_frequency_indel: 0.01
+        # Correct each sample's GC bias in bam2so (bam2so --gc-model-in). The model is
+        # fitted (REVEAL gcmodel) on the reads of all BUSCO SCG candidates when the SCG selector
+        # runs. Individuals without one run uncorrected, with a warning. (Default: true)
+        gc_correction: true
 
     # ── Normalization (normalize-so) ────────────────────────────────────────────
     # Settings used to normalise sequence overview coverage against single-copy
@@ -509,8 +513,8 @@ pipeline:
         exclude_quantile: 25
         # When an individual's SCG coverage is too low to normalize, exclude that
         # individual instead of failing the whole species-level comparison/plot.
-        # Excluded individuals are listed in *_excluded_individuals.tsv (Default: false)
-        skip_low_coverage_individuals: false
+        # Excluded individuals are listed in *_excluded_individuals.tsv (Default: true)
+        skip_low_coverage_individuals: true
 
     visualization:
       # When true, this sub-stage will be executed (Default: true)
