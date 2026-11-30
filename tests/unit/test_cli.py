@@ -1081,6 +1081,56 @@ workflow/envs/reference_module/environment.yaml\t-\t.snakemake/conda/1c817e9_
         self.assertEqual(envs[0]["env_file"], "workflow/envs/python_and_r.yaml")
 
 
+class PrereqChecksTestCase(unittest.TestCase):
+    def run_checks(
+        self, config, free_gb=100, snakemake=(9, 26, 1), apptainer="/usr/bin/apptainer"
+    ):
+        d = cli.doctor
+        real = d._tool_version, d.shutil.which
+        d._tool_version = lambda exe: snakemake
+        d.shutil.which = lambda exe: apptainer
+        try:
+            return dict(
+                (t.split(":")[0].split(" (")[0], ok)
+                for ok, t in d._prereq_checks(config, free_gb * 1e9)
+            )
+        finally:
+            d._tool_version, d.shutil.which = real
+
+    def test_clean_host_passes(self):
+        self.assertTrue(all(v is not False for v in self.run_checks({}).values()))
+
+    def test_old_snakemake_and_low_disk_fail(self):
+        r = self.run_checks({}, free_gb=10, snakemake=(8, 0, 0))
+        self.assertEqual(
+            sorted(k for k, ok in r.items() if ok is False),
+            ["free disk here", "snakemake 8.0.0"],
+        )
+
+    def test_container_image_needs_apptainer(self):
+        cfg = {"pipeline": {"global": {"container_image": "docker://x/y"}}}
+        self.assertTrue(all(v is not False for v in self.run_checks(cfg).values()))
+        self.assertFalse(
+            all(v is not False for v in self.run_checks(cfg, apptainer=None).values())
+        )
+
+    def test_missing_configured_database_fails_unset_does_not(self):
+        s = {"ecmsd": {"settings": {"database": "/nonexistent/db"}}}
+        cfg = {"pipeline": {"read_module": {"taxonomic_screening": {"tools": s}}}}
+        self.assertFalse(self.run_checks(cfg)["ECMSD database"])
+
+    def test_unset_missing_database_only_warns(self):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            os.chdir(d)
+            try:
+                r = self.run_checks({})
+            finally:
+                os.chdir(cwd)
+        self.assertIsNone(r["ECMSD database"])
+        self.assertIsNone(r["Centrifuge index"])
+
+
 class BenchmarkRecordTestCase(unittest.TestCase):
     """Aggregation of the *.benchmark.jsonl files workflow/rules/benchmark.smk attaches to every
     rule. Field names and the "NA" placeholder mirror snakemake/benchmark.py's extended JSONL

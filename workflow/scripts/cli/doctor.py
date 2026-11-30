@@ -16,8 +16,81 @@ from .common import (
     _die,
     _ensure_project_root,
     _live_tracked_pid,
+    _load_config,
     _quip,
 )
+from .install import MIN_SNAKEMAKE, _dotted, _tool_version
+
+MIN_FREE_GB = (
+    50  # databases (Centrifuge index, ECMSD) plus intermediate files; warn below this
+)
+
+
+def _prereq_checks(config, free_bytes):
+    """[(ok, text)] (ok True, False, or None for a warning) for the host prerequisites. config may be empty (no config/config.yaml)."""
+    out = []
+    found = _tool_version("snakemake")
+    need = _dotted(MIN_SNAKEMAKE)
+    out.append(
+        (
+            found is not None and found >= MIN_SNAKEMAKE,
+            f"snakemake {_dotted(found) if found else 'not found'} (need >= {need})",
+        )
+    )
+    free_gb = free_bytes / 1e9
+    out.append(
+        (
+            free_gb >= MIN_FREE_GB,
+            f"free disk here: {free_gb:.0f} GB (want >= {MIN_FREE_GB})",
+        )
+    )
+
+    def get(*keys):
+        node = config
+        for k in keys:
+            node = node.get(k) if isinstance(node, dict) else None
+        return node
+
+    tools = ("pipeline", "read_module", "taxonomic_screening", "tools")
+    # (label, config keys, default location). A path the user set must exist (fail). An unset
+    # one is downloaded or built on the first run, so a missing default only warns (None).
+    for label, keys, default in (
+        (
+            "ECMSD database",
+            tools + ("ecmsd", "settings", "database"),
+            "resources/ecmsd_database",
+        ),
+        (
+            "Centrifuge index",
+            tools + ("centrifuge", "settings", "index"),
+            "resources/centrifuge_index/p+h+v",
+        ),
+    ):
+        path = get(*keys)
+        p = Path(path or default)
+        # The Centrifuge index is a file prefix (<index>.1.cf), the ECMSD database a folder.
+        found = p.exists() or bool(list(p.parent.glob(p.name + ".*.cf")))
+        if path:
+            out.append((found, f"{label}: {path} ({'found' if found else 'missing'})"))
+        elif not found:
+            out.append(
+                (
+                    None,
+                    f"{label}: {default} not present, will be downloaded or built on the first run",
+                )
+            )
+
+    image = get("pipeline", "global", "container_image")
+    if image:
+        out.append(
+            (
+                shutil.which("apptainer") is not None,
+                "apptainer on PATH (container_image is set)",
+            )
+        )
+        if "://" not in image:
+            out.append((Path(image).is_file(), f"container image file: {image}"))
+    return out
 
 
 def _known_env_names():
@@ -72,6 +145,21 @@ def cmd_doctor(argv):
         _die(
             f"pastForward doctor: unknown env name(s): {', '.join(unknown)}\nKnown envs: {', '.join(known)}"
         )
+
+    config = _load_config([]) if Path("config/config.yaml").is_file() else {}
+    checks = _prereq_checks(config, shutil.disk_usage(".").free)
+    for ok, text in checks:
+        tag = (
+            _color(YELLOW, "warn")
+            if ok is None
+            else _color(GREEN, "ok  ")
+            if ok
+            else _color(RED, "FAIL")
+        )
+        print(f"{tag} {text}")
+    print()
+    if any(ok is False for ok, _ in checks):
+        sys.exit(1)
 
     print(_color(DIM, "Resolving conda environments (snakemake --list-conda-envs)..."))
     envs = _list_conda_envs()
