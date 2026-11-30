@@ -93,13 +93,13 @@ Each `run`/`dryrun`/`touch` writes a timestamped log to `logs/` in your project 
 
 Snakemake keeps track of what's already been done and only re-runs steps that are missing or out of date. To start completely over, delete the relevant `results` and `processed` folders and run the pipeline again.
 
-Want to call `snakemake` directly, tune its flags, run without the CLI wrapper, or run on an HPC cluster? See [Running with Snakemake](docs/snakemake.md). For a Slurm cluster, see [Running on Slurm](docs/slurm.md).
+Want to call `snakemake` directly, tune its flags, run without the CLI wrapper, or run on an HPC cluster? See [Running with Snakemake](docs/snakemake.md). For a Slurm cluster, see [Running on Slurm](docs/slurm.md). To run the tool steps in an Apptainer image that you build yourself, see [Running in a container](docs/container.md). It needs Linux; on macOS use conda.
 
 ## Test data
 
 Two test sets show that your setup works before you run your own data.
 
-**Tier 1: small synthetic set, in the repo.** `.test/` holds simulated reads of two *D. melanogaster* individuals (a damaged "historical" one and a modern one) on a 400 kb reference made of real sequence. It also holds a small ECMSD database and Centrifuge index, and a set of single-copy genes, so every step runs without network once the conda envs exist. Run it with:
+**Tier 1: small synthetic set, in the repo.** `.test/` holds simulated reads of two *D. melanogaster* individuals (a damaged "historical" one and a modern one) on a 400 kb reference made of real sequence. It also holds a small ECMSD database and Centrifuge index, and a set of single-copy genes, so every step runs without network once the conda envs exist (container mode still needs network at start; see [Running in a container](docs/container.md)). Run it with:
 
 ```bash
 tests/integration/run_synthetic.sh   # activates the `snakemake` env (PF_SNAKEMAKE_ENV to change), 4 cores (PF_CORES)

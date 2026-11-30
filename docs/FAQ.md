@@ -16,6 +16,12 @@ No. As long as you run with `--software-deployment-method conda`, Snakemake inst
 **Q: Can I run pastForward without conda?**
 Not reliably. Every step is tied to a specific conda environment, which keeps software versions consistent and reproducible. Without `--software-deployment-method conda`, you'd need to install every required tool yourself, with matching versions, and put them all on your PATH.
 
+**Q: Can I run pastForward in a container?**
+Yes, on Linux, with an Apptainer image that you build yourself from your checkout. No image is hosted. Conda stays the easy path (`./pastForward install`). See [Running in a container](container.md).
+
+**Q: Why does the container run say a path does not exist?**
+Apptainer mounts only the project folder and your `$HOME`. Data that a symlink or a config path points to on another disk is not visible inside the image. Add it with `--apptainer-args "--bind /mnt/data1"` (the parent folder of your data). See [Data outside the project folder](container.md#data-outside-the-project-folder).
+
 **Q: Where does pastForward live relative to my input/output data? Do I need a separate copy for each project?**
 A pastForward **project** is a single folder containing the `workflow/` and `config/` folders (a copy of the pastForward repository) plus one `<species>/` folder for each species you want to process. By default, the pipeline code and your data live side by side in that same folder. To start a new project, copy pastForward into a new folder and add your species folders there.
 

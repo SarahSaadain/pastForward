@@ -1,7 +1,7 @@
 # Tier-1 test configuration: a small synthetic D. melanogaster data set with known answers.
 # Every module and step is switched on. Both screening tools use the mini databases in
 # resources/, and the SCGs are shipped in Dmel/input/reveal_module/scg/, so BUSCO never runs
-# and a run needs no network once the conda envs exist.
+# and a run needs no network once the conda envs exist (in container mode a run still needs network at start, for the remote `wrapper:` rules).
 # How the data was built: resources/build_test_data.sh.
 project_name: "pastForward_test"
 
