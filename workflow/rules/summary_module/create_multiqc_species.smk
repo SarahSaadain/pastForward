@@ -30,5 +30,8 @@ rule create_multiqc_species_config:
         "{species}/results/summary/species_level/{species}_overall/{species}_species_overall_multiqc_config.log",
     conda:
         "../../envs/python_and_r.yaml"
+    params:
+        # Spans all references: sample names keep the reference so results do not overwrite each other.
+        references=lambda wildcards: _references_for_multiqc(wildcards.species),
     script:
         "../../scripts/summary_module/create_multiqc_species_individual_script_create_multiqc_species_individual_config.py"

@@ -1,7 +1,23 @@
 import os
+import re
 
 
-def generate_multiqc_config_for_species_and_individual(species, individual, logo_path):
+def sample_name_pattern(references=()):
+    """regex_keep pattern for sample names: the individual (text before the first `_`).
+    With several references, `_<reference>` is kept too, so one individual's results against
+    different references stay separate rows; otherwise MultiQC overwrites all but one."""
+    if len(references) < 2:
+        return "^[^_]+"
+    # Longest first, so a reference that is a prefix of another never cuts the longer one short.
+    alternatives = "|".join(
+        re.escape(r) for r in sorted(references, key=len, reverse=True)
+    )
+    return f"^[^_]+(?:_(?:{alternatives}))?"
+
+
+def generate_multiqc_config_for_species_and_individual(
+    species, individual, logo_path, references=()
+):
 
     is_species_level = individual == "overall"
 
@@ -303,7 +319,7 @@ def generate_multiqc_config_for_species_and_individual(species, individual, logo
         "# remove from file name in report\n"
         "extra_fn_clean_exts:\n"
         "   - type: regex_keep\n"
-        '     pattern: "^[^_]+"\n'
+        f"     pattern: '{sample_name_pattern(references)}'\n"
         "table_columns_visible:\n"
         "   FastQC (merged):\n"
         "       percent_duplicates: false\n"
@@ -322,18 +338,21 @@ def generate_multiqc_config_for_species_and_individual(species, individual, logo
     )
 
 
-species = snakemake.wildcards.species
-individual = snakemake.wildcards.get("individual", "overall")
-# Resolved from the script, not the working directory, so `snakemake --directory` runs find it too.
-logo_path = os.path.normpath(
-    os.path.join(snakemake.scriptdir, "..", "..", "resources", "pastforward_logo.png")
-)
+if "snakemake" in globals():  # run by Snakemake; tests import the functions
+    species = snakemake.wildcards.species
+    individual = snakemake.wildcards.get("individual", "overall")
+    # Resolved from the script, not the working directory, so `snakemake --directory` runs find it too.
+    logo_path = os.path.normpath(
+        os.path.join(
+            snakemake.scriptdir, "..", "..", "resources", "pastforward_logo.png"
+        )
+    )
 
-# Generate the MultiQC config content
-config_content = generate_multiqc_config_for_species_and_individual(
-    species, individual, logo_path
-)
+    # Generate the MultiQC config content
+    config_content = generate_multiqc_config_for_species_and_individual(
+        species, individual, logo_path, snakemake.params.get("references", [])
+    )
 
-# Write to output file
-with open(snakemake.output[0], "w") as f:
-    f.write(config_content)
+    # Write to output file
+    with open(snakemake.output[0], "w") as f:
+        f.write(config_content)
