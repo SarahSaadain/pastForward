@@ -134,13 +134,20 @@ rule ecmsd_taxonomic_screening:
 
 rule ecmsd_merge_hits_per_individual:
     input:
-        lambda wildcards: expand(
+        hits=lambda wildcards: expand(
             _ecmsd_tax_hierarchy_proportions_txt_output,
             sample=get_samples_for_species_individual(
                 wildcards.species, wildcards.individual
             ),
             species=wildcards.species,
             individual=wildcards.individual,
+        ),
+        counts=lambda wildcards: expand(
+            "{species}/processed/read_module/statistics/{sample}_quality_filtered.count",
+            sample=get_samples_for_species_individual(
+                wildcards.species, wildcards.individual
+            ),
+            species=wildcards.species,
         ),
     output:
         hits="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.tsv",

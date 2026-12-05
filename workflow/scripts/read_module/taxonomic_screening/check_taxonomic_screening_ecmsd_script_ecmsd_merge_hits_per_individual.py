@@ -3,7 +3,12 @@ import pandas as pd
 from pathlib import Path
 
 # Access Snakemake object
-input_files = snakemake.input  # list of input TSVs
+input_files = snakemake.input.hits  # list of input TSVs
+# reads per sample (quality-filtered count, the ECMSD input), keyed by sample
+total_reads = {
+    Path(f).name.removesuffix("_quality_filtered.count"): int(Path(f).read_text())
+    for f in snakemake.input.counts
+}
 output_file = snakemake.output.hits  # reads per sample and taxon
 status_file = snakemake.output.status  # call status per sample and taxon
 taxonomic_hierarchy = (
@@ -65,6 +70,20 @@ matrix.to_csv(output_file, sep="\t", index=False)
 # same rows and columns as the read matrix; "-" where the sample has no reads of a taxon.
 if "status" not in combined.columns:  # ECMSD < 1.4.0 writes no status
     combined["status"] = "-"
+# ECMSD >= 1.4.0 also gives each taxon's share of ALL input reads; show it next to the status,
+# since "proportion" is only the share of mito-assigned reads. NA/absent -> status alone.
+if "FractionOfAllReads" in combined.columns:
+    fraction = pd.to_numeric(combined["FractionOfAllReads"], errors="coerce")
+    shown = (
+        (fraction * 100).map("{:.3g} %".format)
+        + " of "
+        + combined["Sample"].map(total_reads).map("{:,}".format)
+        + " reads"
+    )
+    combined["status"] = combined["status"].where(
+        fraction.isna() | (combined["status"] == "-"),
+        combined["status"] + " (" + shown + ")",
+    )
 status = combined.pivot_table(
     index="Sample", columns=taxonomic_column, values="status", aggfunc="first"
 )

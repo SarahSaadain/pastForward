@@ -32,9 +32,17 @@ class TestEcmsdMergeHits(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(body)
             inputs.append(path)
+            with open(os.path.join(tmp, f"{sample}_quality_filtered.count"), "w") as f:
+                f.write("1000000")
         hits, status = os.path.join(tmp, "hits.tsv"), os.path.join(tmp, "status.tsv")
         sm = SimpleNamespace(
-            input=inputs,
+            input=SimpleNamespace(
+                hits=inputs,
+                counts=[
+                    os.path.join(tmp, f"{sample}_quality_filtered.count")
+                    for sample in files
+                ],
+            ),
             output=SimpleNamespace(hits=hits, status=status),
             params=SimpleNamespace(taxonomic_hierarchy="species"),
         )
@@ -59,6 +67,19 @@ class TestEcmsdMergeHits(unittest.TestCase):
         self.assertEqual(status.loc["S1", "Homo_sapiens"], "-")
         self.assertEqual(status.loc["S2", "Homo_sapiens"], "ambiguous")
         self.assertEqual(status.loc["S3", "none_detected"], "-")
+
+    def test_fraction_of_all_reads_next_to_status(self):
+        _, status = self.merge(
+            {
+                "S1": "species\tTotalReads\tProportion\tFractionOfAllReads\tstatus\n"
+                + "Homo_sapiens\t10\t0.5\t0.000012\tconfident\n"
+                + "Mus_musculus\t10\t0.5\tNA\tpoor_fit\n"
+            }
+        )
+        self.assertEqual(
+            status.loc["S1", "Homo_sapiens"], "confident (0.0012 % of 1,000,000 reads)"
+        )
+        self.assertEqual(status.loc["S1", "Mus_musculus"], "poor_fit")
 
     def test_old_ecmsd_without_status(self):
         _, status = self.merge(
