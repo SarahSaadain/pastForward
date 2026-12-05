@@ -27,6 +27,8 @@ def combine_chunk_tables(chunk_paths, out_path, n_keys):
         lines = Path(path).read_text().splitlines(keepends=True)
         comments = [line for line in lines if line.startswith("#")]
         body = [line for line in lines if not line.startswith("#")]
+        if not body:
+            raise ValueError(f"{path}: table has no header line (cut short?)")
         if header is None:
             header = body[0]
             version_lines = [

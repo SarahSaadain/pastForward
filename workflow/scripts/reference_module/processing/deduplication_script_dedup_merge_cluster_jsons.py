@@ -12,9 +12,12 @@ def merge_dedup_jsons(json_paths, sample_name):
         "total_removed": 0,
     }
 
+    version = None
     for f in json_paths:
         with open(f) as fh:
-            data = json.load(fh)["metrics"]
+            doc = json.load(fh)
+        data = doc["metrics"]
+        version = version or doc.get("metadata", {}).get("version")
         for k in totals:
             totals[k] += int(data[k])
 
@@ -34,7 +37,7 @@ def merge_dedup_jsons(json_paths, sample_name):
     merged = {
         "metadata": {
             "tool_name": "DeDup",
-            "version": "0.12.9",
+            "version": version,
             "sample_name": sample_name,
         },
         "metrics": {

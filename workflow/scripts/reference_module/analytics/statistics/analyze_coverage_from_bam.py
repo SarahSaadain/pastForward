@@ -1,8 +1,7 @@
 """Per-scaffold depth and breadth straight from the BAM, without a per-base file on disk.
 
 `samtools depth` (no -aa) is streamed into pandas. Total bases come from the BAM header, so
-zero-depth positions never need to be printed. The CSV matches the old
-`samtools depth -aa` file + pandas result byte for byte, including row order.
+zero-depth positions never need to be printed. Rows come out in BAM header order.
 """
 
 import subprocess
@@ -56,32 +55,9 @@ def summarize_depth_stream(stream, names, lengths, chunksize=CHUNK):
     return [(n, *acc.get(n, (0, 0, 0)), L) for n, L in zip(names, lengths)]
 
 
-def legacy_order(rows, chunk=10**6):
-    """Row order of the old script: the -aa file (header order, one line per base) read in
-    1M-line chunks, scaffolds sorted by name inside each chunk, first-seen order kept.
-    The combine step sums rows in file order, so another order could change the last float digit.
-    """
-    seen, out, i, pos, bounds = set(), [], 0, 0, []
-    for r in rows:
-        bounds.append((pos, pos + r[4], r))
-        pos += r[4]
-    for k in range(0, pos, chunk):
-        while i < len(bounds) and bounds[i][1] <= k:
-            i += 1
-        j, here = i, []
-        while j < len(bounds) and bounds[j][0] < k + chunk:
-            here.append(bounds[j][2])
-            j += 1
-        for r in sorted(here, key=lambda r: r[0]):
-            if r[0] not in seen:
-                seen.add(r[0])
-                out.append(r)
-    return out
-
-
 def write_summary(rows, out):
     summary = pd.DataFrame(
-        legacy_order(rows),
+        rows,
         columns=["scaffold", "depth_sum", "max_depth", "covered_bases", "total_bases"],
     )
     summary = summary.set_index("scaffold").astype("int64")

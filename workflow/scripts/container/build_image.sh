@@ -23,7 +23,10 @@ for tool in snakemake apptainer ${DOCKER%% *}; do
 done
 
 cd "$OUT"
-rm -rf context gen && mkdir -p context/envs gen
+for d in context gen; do
+    [ -e "$d" ] && [ ! -e "$d/.pastforward-build" ] && { echo "ERROR: $OUT/$d exists and is not from this script; use an empty OUTDIR" >&2; exit 2; }
+done
+rm -rf context gen && mkdir -p context/envs gen && touch context/.pastforward-build gen/.pastforward-build
 
 # 1. One --containerize pass per mapper. The synthetic test project switches every step on
 #    (mapDamage, DeDup, REVEAL, both screening tools); version_source stays at its default, conda.

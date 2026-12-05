@@ -95,6 +95,11 @@ class CombineChunkTablesTestCase(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._combine([chunk_0, chunk_1], n_keys=2)
 
+    def test_table_without_header_is_refused(self):
+        chunk = self._write("empty.txt", "# only a comment\n")
+        with self.assertRaises(ValueError):
+            self._combine([chunk], n_keys=2)
+
 
 if __name__ == "__main__":
     unittest.main()

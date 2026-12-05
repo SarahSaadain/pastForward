@@ -139,10 +139,17 @@ class DedupClusterTestCase(unittest.TestCase):
             p = os.path.join(self.tmp_dir, f"c{i}.dedup.json")
             with open(p, "w") as f:
                 # DeDup writes numbers as strings in some versions
-                json.dump({"metrics": {k: str(v) for k, v in m.items()}}, f)
+                json.dump(
+                    {
+                        "metadata": {"version": "0.13.0"},
+                        "metrics": {k: str(v) for k, v in m.items()},
+                    },
+                    f,
+                )
             paths.append(p)
 
         merged = merge_dedup_jsons(paths, "ind1_ref1")
+        self.assertEqual(merged["metadata"]["version"], "0.13.0")
         out = merged["metrics"]
         for key in metrics[0]:
             self.assertEqual(out[key], sum(m[key] for m in metrics), key)

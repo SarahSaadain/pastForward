@@ -13,7 +13,6 @@ Needs pandas and numpy. No samtools or pysam: the depth text is fed in directly.
 
 import io
 import os
-import random
 import runpy
 import shutil
 import sys
@@ -119,32 +118,6 @@ class AnalyzeDepthTestCase(unittest.TestCase):
             proc.stdout = depth_text([("2L", 1, 3)])
             self.assertEqual(
                 depth_mod.coverage_rows("x.bam", log=None), [("2L", 3, 3, 1, 5)]
-            )
-
-    def test_legacy_order_small_chunks(self):
-        # Bases z z z | b b | a a a in chunks of 4: chunk 1 holds z, b (sorted: b, z), chunk 2 adds a
-        rows = [(n, 0, 0, 0, L) for n, L in [("z", 3), ("b", 2), ("a", 3)]]
-        self.assertEqual(
-            [r[0] for r in depth_mod.legacy_order(rows, chunk=4)], ["b", "z", "a"]
-        )
-
-    def test_legacy_order_matches_old_chunked_groupby(self):
-        # Old script: one line per base in header order, read in chunks, groupby sorts names per chunk
-        rnd = random.Random(1)
-        for _ in range(50):
-            rows = [
-                (f"s{rnd.randrange(1000)}_{i}", 0, 0, 0, rnd.randint(1, 30))
-                for i in range(rnd.randint(1, 12))
-            ]
-            chunk = rnd.randint(1, 40)
-            bases = [r[0] for r in rows for _ in range(r[4])]
-            expected = []
-            for k in range(0, len(bases), chunk):
-                for n in sorted(set(bases[k : k + chunk])):
-                    if n not in expected:
-                        expected.append(n)
-            self.assertEqual(
-                [r[0] for r in depth_mod.legacy_order(rows, chunk=chunk)], expected
             )
 
 

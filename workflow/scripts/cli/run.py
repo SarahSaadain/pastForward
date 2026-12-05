@@ -143,6 +143,7 @@ def _run_background(cmd, log_path):
         stdin=subprocess.DEVNULL,
         start_new_session=True,
     )
+    logf.close()
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(
         json.dumps(

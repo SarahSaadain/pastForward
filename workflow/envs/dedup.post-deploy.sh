@@ -23,14 +23,15 @@ Benchmarks vs. upstream DeDup: https://github.com/SarahSaadain/DeDup_comparison_
 """
 
 import hashlib
-import json
 import os
+import shutil
 import urllib.request
 
 DEDUP_VERSION = "0.13.0"
 DEDUP_JAR_NAME = f"DeDup-{DEDUP_VERSION}.jar"
 DEDUP_JAR_URL = f"https://github.com/SarahSaadain/DeDup/releases/download/{DEDUP_VERSION}/{DEDUP_JAR_NAME}"
-DEDUP_RELEASE_API_URL = f"https://api.github.com/repos/SarahSaadain/DeDup/releases/tags/{DEDUP_VERSION}"
+# Pinned: bump together with DEDUP_VERSION (sha256sum of the release jar).
+DEDUP_SHA256 = "625065370ef3f7653564aebda83ee1fd054bbc0ffc14b95f3b1e7bee52320053"
 
 conda_prefix = os.environ["CONDA_PREFIX"]
 dedup_bin = os.path.join(conda_prefix, "bin", "dedup")
@@ -47,39 +48,18 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def _fetch_expected_sha256():
-    """Look up the jar's sha256 from the GitHub release asset metadata.
-
-    GitHub computes and publishes a "sha256:<hex>" digest for each release
-    asset, so the pinned checksum can be fetched instead of hardcoded and
-    kept in sync automatically as DEDUP_VERSION is bumped.
-    """
-    request = urllib.request.Request(
-        DEDUP_RELEASE_API_URL,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "aDNA-Pipeline"},
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        release = json.load(response)
-    for asset in release.get("assets", []):
-        if asset.get("name") == DEDUP_JAR_NAME:
-            digest = asset.get("digest", "")
-            if digest.startswith("sha256:"):
-                return digest.removeprefix("sha256:")
-    raise RuntimeError(f"no sha256 digest found for {DEDUP_JAR_NAME} in {DEDUP_RELEASE_API_URL}")
-
-
 print(f"Side-loading DeDup fork {DEDUP_VERSION} into {conda_prefix}")
 
 jar_dir = os.path.join(conda_prefix, "share", f"dedup-{DEDUP_VERSION}")
 os.makedirs(jar_dir, exist_ok=True)
 jar_path = os.path.join(jar_dir, DEDUP_JAR_NAME)
 
-expected_sha256 = _fetch_expected_sha256()
 tmp_path = jar_path + ".tmp"
-urllib.request.urlretrieve(DEDUP_JAR_URL, tmp_path)
-if _sha256(tmp_path) != expected_sha256:
+with urllib.request.urlopen(DEDUP_JAR_URL, timeout=60) as response, open(tmp_path, "wb") as out:
+    shutil.copyfileobj(response, out)
+if _sha256(tmp_path) != DEDUP_SHA256:
     os.remove(tmp_path)
-    raise RuntimeError(f"downloaded {DEDUP_JAR_URL} does not match expected sha256 {expected_sha256}")
+    raise RuntimeError(f"downloaded {DEDUP_JAR_URL} does not match expected sha256 {DEDUP_SHA256}")
 os.rename(tmp_path, jar_path)
 
 # Wrapper adapted from bioconda-recipes' recipes/dedup/dedup.py, pointed at

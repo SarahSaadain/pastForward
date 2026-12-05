@@ -212,6 +212,19 @@ class TestReadDiscoveryIsCached(FileManagerTestCase):
         self.assertEqual(spy.call_count, 2 * len(fm.RAW_READ_EXTENSIONS))
 
 
+class TestOrphanR2(FileManagerTestCase):
+    fixture_kwargs = None
+
+    def test_r2_without_matching_r1_raises(self):
+        folder = os.path.join("Dmel", "input", "read_module")
+        os.makedirs(folder)
+        for name in ("X_R1_lane1.fastq.gz", "X_R2_lane2.fastq.gz"):
+            open(os.path.join(folder, name), "w").close()
+        with self.assertRaises(fm.ConfigValidationError) as ctx:
+            fm.get_sample_ids_for_species("Dmel")
+        self.assertIn("X_R2_lane2.fastq.gz", str(ctx.exception))
+
+
 class TestIndividualsAndSamples(FileManagerTestCase):
     def test_individuals_discovered_sorted_excluding_unmatched(self):
         self.assertEqual(

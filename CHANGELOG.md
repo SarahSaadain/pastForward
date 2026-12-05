@@ -35,6 +35,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Coverage summary row order**: the per-scaffold depth CSV lists scaffolds in BAM header order. The old order only reproduced a former script's last float digit.
+
 - **`skip_low_coverage_individuals` default `true`** (was `false`). A sample below 0.5x SCG depth, or with no SCG reads, is now excluded from REVEAL normalization and listed in `{species}_{feature_library}_excluded_individuals.tsv`, instead of failing its step and the species comparison. Set `false` for the old behaviour.
 - **REVEAL >= 1.2.0 required**: the bioconda env (`version_source: conda`) needs `reveal-tools>=1.2.0,<2`, which cannot solve before that release. Use `version_source: dev` until then; `latest_release` (1.1.0) lacks the new flags. REVEAL 1.2.0 uses a window median for copy numbers and the SCG factor, so copy numbers change, mostly at low depth. It refuses samples below 0.5x SCG depth ("Sample rejected"); `skip_low_coverage_individuals: true` now also excludes those.
 
@@ -59,6 +61,12 @@ All notable changes to this project will be documented in this file.
 - **Unused `plot_coverage_breadth_bins.R`**: nothing called it.
 
 ### Bug Fixes
+
+- **An R2 file without a matching R1 stops the run**: `X_R1_lane1.fastq.gz` with `X_R2_lane2.fastq.gz` used to run the R1 as single-end and drop the R2 without a word. Discovery now raises an error that names the unmatched R2 files.
+- **DeDup installer is pinned**: the DeDup fork jar is checked against a sha256 stored in `workflow/envs/dedup.post-deploy.sh`, with a 60 s download timeout, instead of asking the GitHub API for the checksum on every env build (rate limit on shared IPs). The script changed, so Snakemake rebuilds the DeDup conda env once.
+- **Merged DeDup JSON keeps the real tool version** instead of a fixed `0.12.9`.
+- **mapDamage chunk table without a header** gives an error naming the file instead of an `IndexError`.
+- **`build_image.sh` no longer deletes your folders**: it stops if `context/` or `gen/` exists in the output folder and was not made by the script.
 
 - **`install` with a config but no reads**: `./pastForward install` used to stop with a Snakemake traceback (`No read files found`), because Snakemake only builds the envs of jobs it can plan. It now sets up conda and the `pastforward` env, then skips the tool build with a hint to link reads and run `install` again. The reads check runs under the env's Python, so a base Python without PyYAML or `jsonschema` no longer matters.
 - **Species and individual MultiQC reports with several references**: sample names were cut to the individual, so the QualiMap, samtools and mapDamage results of one reference overwrote the others (General Statistics could show the *Wolbachia* coverage as the host's). With more than one reference, sample names now keep the reference (`{individual}_{reference}`); read-module rows stay per individual. Reports with one reference are unchanged. The config files are not rebuilt by themselves: in an existing project with several references, add `--forcerun create_multiqc_species_config create_multiqc_species_individual_config` once.

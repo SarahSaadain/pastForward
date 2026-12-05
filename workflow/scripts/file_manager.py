@@ -305,7 +305,16 @@ def _sample_id_from_filename(filename: str, read_num: str):
 # -----------------------------------------------------------------------------------------------
 # (internal) Discover all sample IDs from disk without applying any config filter
 def _discover_all_sample_ids_for_species(species):
-    samples = [s for s, reads in _sample_read_map(species).items() if reads["1"]]
+    sample_map = _sample_read_map(species)
+    # An R2 whose name differs from its R1 (e.g. another lane) forms a sample of its own. The R1
+    # would then run single-end and the R2 would be dropped without a word, so stop instead.
+    orphans = sorted(f for r in sample_map.values() if not r["1"] for f in r["2"])
+    if orphans:
+        raise ConfigValidationError(
+            f"Species '{species}': these R2 read files have no R1 with the same name apart from "
+            f"the read marker: {orphans}. Rename them so each R2 matches its R1."
+        )
+    samples = [s for s, reads in sample_map.items() if reads["1"]]
     if not samples:
         _discover_all_r1_read_files_for_species(
             species
