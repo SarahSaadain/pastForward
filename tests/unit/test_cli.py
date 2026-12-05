@@ -1869,6 +1869,11 @@ class InstallTestCase(unittest.TestCase):
             ),
             unittest.mock.patch.object(cli.install, "_snakemake_exe", return_value=sm),
             unittest.mock.patch.object(
+                cli.install.subprocess,
+                "run",
+                return_value=unittest.mock.Mock(returncode=0, stderr=""),
+            ),
+            unittest.mock.patch.object(
                 cli.install.subprocess, "call", return_value=0
             ) as call,
             contextlib.redirect_stdout(io.StringIO()) as out,
@@ -1888,6 +1893,31 @@ class InstallTestCase(unittest.TestCase):
                 "/opt/conda/envs/pastforward/bin" + os.pathsep
             )
         )
+
+    def test_no_reads_skips_the_tool_build(self):
+        Path("config/config.yaml").touch()
+        sm = "/opt/conda/envs/pastforward/bin/snakemake"
+        with (
+            unittest.mock.patch.object(
+                cli.install, "_conda_exe", return_value="/opt/conda/bin/conda"
+            ),
+            unittest.mock.patch.object(
+                cli.install, "_tool_version", return_value=(25, 1, 0)
+            ),
+            unittest.mock.patch.object(cli.install, "_snakemake_exe", return_value=sm),
+            unittest.mock.patch.object(
+                cli.install.subprocess,
+                "run",
+                return_value=unittest.mock.Mock(
+                    returncode=1, stderr="No read files found for species Dmel."
+                ),
+            ),
+            unittest.mock.patch.object(cli.install.subprocess, "call") as call,
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            cli.main(["install"])
+        call.assert_not_called()
+        self.assertIn("No reads found yet", out.getvalue())
 
 
 class MainDispatchTestCase(unittest.TestCase):

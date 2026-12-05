@@ -18,6 +18,7 @@ from .common import (
     SDM_FLAG,
     YELLOW,
     _color,
+    _configfiles_from_args,
     _die,
     _ensure_project_root,
     _live_tracked_pid,
@@ -212,6 +213,45 @@ def cmd_install(argv):
                 (
                     "./pastForward tools create-species <species>",
                     "make its input folders, print a config snippet to paste",
+                ),
+                (
+                    "./pastForward install",
+                    "again, to install the tools the config needs",
+                ),
+            ],
+        )
+        return
+
+    # Snakemake only builds the envs of jobs in its DAG, and with no reads there are no jobs.
+    # Run under the env's python: it has PyYAML and jsonschema, the python running this CLI may not.
+    preview = subprocess.run(
+        [
+            str(Path(snakemake).parent / "python"),
+            sys.argv[0],
+            "preview",
+            *(
+                ["--configfile", *files]
+                if (files := _configfiles_from_args(argv))
+                else []
+            ),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if preview.returncode != 0 and "No read files found" in preview.stderr:
+        print()
+        print(
+            _color(
+                YELLOW,
+                "No reads found yet, so the pipeline's tools were not installed.",
+            )
+        )
+        _print_next_steps(
+            snakemake,
+            [
+                (
+                    "./pastForward tools link-reads -d <folder> -s <species>",
+                    "link your reads into the species' read folder",
                 ),
                 (
                     "./pastForward install",
