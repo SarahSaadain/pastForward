@@ -69,4 +69,4 @@ The same holds for `index_path` and any other path outside the project. Use the 
 
 ## On a cluster
 
-Container mode was tested on one host only, not on Slurm. For Slurm with conda see [Running on Slurm](slurm.md).
+Container mode runs on Slurm. This was tested with the test project up to mapping. Compute nodes need Apptainer. Add `--sdm conda apptainer` and, for data outside the project folder, `--apptainer-args "--bind ..."` to your Slurm run, see [Running on Slurm](slurm.md).
