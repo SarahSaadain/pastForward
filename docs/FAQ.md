@@ -547,6 +547,26 @@ Yes. `pipeline.read_module.contamination` is still accepted and is rewritten to 
 **Q: Why is it called taxonomic screening and not contamination analysis?**
 Both ECMSD and Centrifuge are taxonomic read classifiers. They assign reads to reference taxa and report proportions/top taxa, the same kind of output any metagenomic profiling tool would produce. Neither computes a dedicated contamination statistic (e.g. mismatch-to-consensus or heterozygosity-based estimates), so the step is named after what it measures. Reading the result as a contamination signal is the interpretation you apply on top: each sample is expected to come from one known target organism, so a significant proportion of reads assigned to other taxa points to exogenous/contaminating DNA rather than to a community worth characterizing.
 
+**Q: The screening found foreign DNA. What should I do?**
+Screening removes no reads. All quality-filtered reads are mapped, and you decide afterwards:
+
+1. Check the ECMSD and Centrifuge reports for organisms you did not expect.
+2. If a library is poor or mostly foreign DNA, leave it out and run again.
+3. To separate foreign reads from target reads, map competitively. Download the genomes of the organisms found and concatenate them with your target genome. Sequence names must be unique across the files.
+   ```bash
+   cat target.fa contaminant1.fa contaminant2.fa > competitive.fa
+   ```
+   Place `competitive.fa` in `<species>/input/reference_module/` and run pastForward again. Each file in this folder is mapped separately, so the genomes must be in one file. If you use REVEAL and now have more than one reference, set `species.<key>.scg_reference`.
+4. Keep only the reads that map to the target genome. pastForward does not do this step for you.
+   ```bash
+   samtools faidx target.fa
+   awk '{print $1"\t0\t"$2}' target.fa.fai > target.bed
+   samtools view -b -L target.bed <individual>_competitive_final.bam > <individual>_target.bam
+   ```
+   The final BAM is in `<species>/results/reference_module/competitive/mapped/`. Coverage and other statistics in the pastForward reports still describe the unfiltered BAM.
+
+Do not map against the foreign genomes alone and discard everything that maps. This also removes target reads from conserved regions.
+
 **Q: ECMSD keeps failing on some samples. Do I have to fix this before pastForward continues?**
 No. Run with `--keep-going` and pastForward will skip the failed samples and continue processing everything else. ECMSD failures are common on low-coverage or low-quality samples.
 
