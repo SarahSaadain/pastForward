@@ -44,17 +44,6 @@ def index_archives(fasta: str, mapper: str, mmi: str = None) -> list:
     return [fasta + s + ".gz" for s in _SUFFIXES.get(mapper, _SUFFIXES["bwa-mem2"])]
 
 
-def is_dryrun(argv: list) -> bool:
-    """--dryrun / --dry-run, or -n alone or inside a short-flag cluster (-np, -nq).
-
-    workflow.dryrun is not set yet while the Snakefile loads, so the command line is read.
-    """
-    return any(
-        a in ("--dryrun", "--dry-run") or re.fullmatch(r"-[A-Za-z]*n[A-Za-z]*", a)
-        for a in argv
-    )
-
-
 def mapper(config: dict, module: str, step: str = "mapping") -> str:
     """Configured mapper of a step; the SCG selector falls back to the mapping step's mapper."""
     mod = (config.get("pipeline") or {}).get(module) or {}
@@ -85,7 +74,7 @@ def _unpack(gz: Path) -> None:
     )
 
 
-def restore_indexes(config: dict, dryrun: bool) -> None:
+def restore_indexes(config: dict) -> None:
     """Stand in for every index that only exists as .gz with an empty placeholder (archive mtime).
 
     Planning sees the same files as before, but nothing is unpacked: unpack_needed() does that
@@ -109,18 +98,24 @@ def restore_indexes(config: dict, dryrun: bool) -> None:
         mtime = gz.stat().st_mtime
         raw.touch()
         os.utime(raw, (mtime, mtime))
-        placeholders.append(raw)
-    if dryrun:
-        atexit.register(_remove, placeholders)
-    else:
-        # onsuccess: does not fire for a run with nothing to do, process exit always does.
-        atexit.register(remove_unpacked_indexes, config)
+        placeholders.append(raw.absolute())
+    # Only our own placeholders: a load that runs no jobs (dry run, doctor, unlock) must not
+    # delete indexes a live run of this project unpacked. unpack_needed() cleans up after real runs.
+    # Absolute paths: with --directory, Snakemake is back in the start folder when atexit runs.
+    atexit.register(_remove, placeholders)
 
 
 def unpack_needed(config: dict, jobs) -> None:
-    """Replace placeholders by real indexes when a planned job lists them as input."""
+    """Replace placeholders by real indexes when a planned job lists them as input.
+
+    Called from onstart:, so only a real run removes the unpacked indexes at its exit.
+    """
+    archives = list(_archives(config))
+    # At exit, drop the raw index of every archive (jobs that needed them are done). onsuccess:
+    # does not fire for a run with nothing to do, process exit always does.
+    atexit.register(_remove, [gz.with_suffix("").absolute() for gz in archives])
     needed = {os.path.normpath(f) for job in jobs for f in job.input}
-    for gz in _archives(config):
+    for gz in archives:
         raw = gz.with_suffix("")
         if os.path.normpath(raw) in needed and raw.stat().st_size == 0:
             _unpack(gz)
@@ -128,9 +123,3 @@ def unpack_needed(config: dict, jobs) -> None:
                 raise RuntimeError(
                     f"Unpacking {gz} gave an empty index. Delete it and rerun."
                 )
-
-
-def remove_unpacked_indexes(config: dict) -> None:
-    """At exit of a run: drop raw indexes that have an archive (jobs that needed them are done)."""
-    for gz in _archives(config):
-        gz.with_suffix("").unlink(missing_ok=True)

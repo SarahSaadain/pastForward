@@ -21,7 +21,7 @@ from scripts.version import __version__
 from scripts.species_paths import setup_species_data_locations
 
 # import index compression (unpack at load, compress at end of run) from workflow/scripts/index_compression.py
-from scripts.index_compression import is_dryrun, restore_indexes
+from scripts.index_compression import restore_indexes
 
 # import deprecated-config-key handling from workflow/scripts/config_compat.py
 from scripts.config_compat import apply_config_key_aliases
@@ -128,10 +128,10 @@ if workflow.exec_mode != ExecMode.SUBPROCESS:
     # The cross-project lock is taken later, in onstart: (see workflow/Snakefile).
     setup_species_data_locations(config)
 
-    # Bring back mapping indexes that only exist as .gz (unpacked, or placeholders on a dry run),
-    # with the archive's mtime, so finished individuals are not remapped. Not on --lint.
+    # Stand in for mapping indexes that only exist as .gz with placeholders (archive mtime), so
+    # finished individuals are not remapped. onstart: unpacks the ones a job reads. Not on --lint.
     if "--lint" not in sys.argv:
-        restore_indexes(config, is_dryrun(sys.argv))
+        restore_indexes(config)
 
     pastForward_version = __version__
 

@@ -37,7 +37,9 @@ rule index_scg_candidates_with_samtools:
 
 # GC bias curve of one sample, fitted on the reads of all BUSCO SCG candidates (wider GC range
 # than the top SCGs). bam2so applies it with --gc-model-in. The candidate BAM may stay temp:
-# Snakemake removes it only after this rule has read it.
+# Snakemake removes it only after this rule has read it. An individual with no usable reads on
+# the candidates (blank, failed library) gets an empty model, so bam2so runs it uncorrected and
+# skip_low_coverage_individuals can still exclude it, instead of failing the species comparison.
 rule fit_gc_model:
     input:
         bam="{species}/processed/reveal_module/scg/reads_mapped/{individual}_scg_library.sorted.bam",
@@ -60,12 +62,16 @@ rule fit_gc_model:
     shell:
         """
         awk -v OFS='\t' '{{print $1, 0, $2}}' "{input.fai}" >"{output.bed}"
-        REVEAL gcmodel \
+        if ! REVEAL gcmodel \
             --infile "{input.bam}" \
             --fasta "{input.fasta}" \
             --bed "{output.bed}" \
             --mapqth {params.mapqth} \
-            --outfile "{output.model}" >"{log}" 2>&1
+            --outfile "{output.model}" >"{log}" 2>&1; then
+            grep -q "no usable reads" "{log}" || exit 1
+            : >"{output.model}"
+            echo "No usable reads on the SCG candidates: empty model, bam2so runs uncorrected." >>"{log}"
+        fi
         """
 
 
@@ -77,7 +83,7 @@ rule determine_visualization_of_individual_bam_to_so:
             if _comp_execute
             else f"{wildcards.species}/processed/reveal_module/{wildcards.feature_library}/library/{wildcards.feature_library}_and_scg.suffixed.fasta"
         ),
-        # fitted model; none: run uncorrected (warned at startup)
+        # fitted model; none (warned at startup) or empty (no usable reads): run uncorrected
         gc_model=lambda wildcards: (
             get_gc_model_for_individual(wildcards.species, wildcards.individual) or []
         ),
@@ -91,9 +97,6 @@ rule determine_visualization_of_individual_bam_to_so:
         REVEAL_CONDA_ENV
     params:
         mapqth=_bam2so_mapqth,
-        gc_model=lambda wildcards, input: (
-            f'--gc-model-in "{input.gc_model}"' if input.gc_model else ""
-        ),
         mc_snp=lambda _: _setting(
             "reveal_module",
             "sequence_overview",
@@ -126,6 +129,8 @@ rule determine_visualization_of_individual_bam_to_so:
         "Determining REVEAL coverage for {wildcards.individual} of {wildcards.species} using bam2so."
     shell:
         """
+        gc_model="{input.gc_model}"
+        [ -s "$gc_model" ] || gc_model=""
         REVEAL bam2so \
             --infile "{input.bam}" \
             --fasta "{input.fasta}" \
@@ -135,7 +140,7 @@ rule determine_visualization_of_individual_bam_to_so:
             --mf-snp {params.mf_snp} \
             --mc-indel {params.mc_indel} \
             --mf-indel {params.mf_indel} \
-            {params.gc_model} \
+            ${{gc_model:+--gc-model-in "$gc_model"}} \
             2>"{log}"
         """
 

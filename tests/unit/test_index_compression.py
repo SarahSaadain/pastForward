@@ -12,9 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow"))
 from scripts.index_compression import (
     INDEX_REGEX,
     index_archives,
-    is_dryrun,
     mapper,
-    remove_unpacked_indexes,
     restore_indexes,
     unpack_needed,
 )
@@ -41,13 +39,13 @@ class IndexCompressionTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_restore_makes_empty_placeholder_with_archive_mtime(self):
-        restore_indexes(self.cfg, dryrun=False)
+        restore_indexes(self.cfg)
         self.assertEqual(self.raw.stat().st_size, 0)
         self.assertEqual(int(self.raw.stat().st_mtime), OLD)
         self.assertTrue(self.gz.exists())
 
     def test_unpack_needed_only_for_indexes_a_job_reads(self):
-        restore_indexes(self.cfg, dryrun=False)
+        restore_indexes(self.cfg)
         unpack_needed(self.cfg, [SimpleNamespace(input=["Sp/other.txt"])])
         self.assertEqual(self.raw.stat().st_size, 0)  # no job reads it
         unpack_needed(self.cfg, [SimpleNamespace(input=["./" + str(self.raw)])])
@@ -57,55 +55,66 @@ class IndexCompressionTest(unittest.TestCase):
     def test_empty_archive_is_refused(self):
         self.gz.write_bytes(b"")
         with self.assertRaises(RuntimeError):
-            restore_indexes(self.cfg, dryrun=True)
+            restore_indexes(self.cfg)
 
     def test_archive_of_empty_index_is_refused_on_unpack(self):
         self.gz.write_bytes(gzip.compress(b""))
-        restore_indexes(self.cfg, dryrun=True)
+        restore_indexes(self.cfg)
         with self.assertRaises(RuntimeError):
             unpack_needed(self.cfg, [SimpleNamespace(input=[str(self.raw)])])
 
     def test_killed_run_placeholder_is_recreated_not_trusted(self):
-        restore_indexes(self.cfg, dryrun=True)
-        restore_indexes(self.cfg, dryrun=False)
+        restore_indexes(self.cfg)
+        restore_indexes(self.cfg)
         self.assertEqual(self.raw.stat().st_size, 0)
 
     def test_existing_raw_index_is_left_alone(self):
         self.raw.write_text("real")
-        restore_indexes(self.cfg, dryrun=False)
+        restore_indexes(self.cfg)
         self.assertEqual(self.raw.read_text(), "real")
 
-    def test_remove_only_drops_indexes_that_have_an_archive(self):
-        self.raw.write_text("x")
-        lone = self.ref / "R.fa.amb"
-        lone.write_text("x")
-        remove_unpacked_indexes(self.cfg)
+    def _load_in_subprocess(self, after_restore=""):
+        code = "\n".join(
+            [
+                "import os, sys",
+                f"sys.path.insert(0, {str(Path(__file__).resolve().parents[2] / 'workflow')!r})",
+                "from types import SimpleNamespace as N",
+                "from scripts.index_compression import restore_indexes, unpack_needed",
+                "cfg = {'species': {'Sp': {}}}",
+                "restore_indexes(cfg)",
+                after_restore,
+                # with --directory, Snakemake is back in the start folder when atexit runs
+                "os.chdir('/')",
+            ]
+        )
+        subprocess.run([sys.executable, "-c", code], check=True)
+
+    def test_load_without_jobs_keeps_index_of_a_live_run(self):
+        # doctor or unlock next to a run: the run's unpacked index must survive their exit.
+        self.raw.write_text("real")
+        self._load_in_subprocess()
+        self.assertEqual(self.raw.read_text(), "real")
+
+    def test_load_without_jobs_removes_its_placeholders_at_exit(self):
+        self._load_in_subprocess()
         self.assertFalse(self.raw.exists())
-        self.assertTrue(lone.exists())
-        self.assertTrue((self.ref / "R.fa").exists())
+        self.assertTrue(self.gz.exists())
 
     def test_real_run_removes_unpacked_index_at_exit(self):
-        code = (
-            "import sys; sys.path.insert(0, %r);"
-            "from scripts.index_compression import restore_indexes;"
-            "restore_indexes({'species': {'Sp': {}}}, dryrun=False);"
-            "import os; print(os.path.exists(%r))"
-        ) % (str(Path(__file__).resolve().parents[2] / "workflow"), str(self.raw))
-        out = subprocess.run(
-            [sys.executable, "-c", code], capture_output=True, text=True, check=True
-        )
-        self.assertEqual(
-            out.stdout.strip(), "True"
-        )  # placeholder while the process ran
-        self.assertFalse(self.raw.exists())  # gone after exit
+        lone = self.ref / "R.fa.amb"  # no archive: not ours to remove
+        lone.write_text("x")
+        self._load_in_subprocess("unpack_needed(cfg, [N(input=[%r])])" % str(self.raw))
+        self.assertFalse(self.raw.exists())
         self.assertTrue(self.gz.exists())
+        self.assertTrue(lone.exists())
+        self.assertTrue((self.ref / "R.fa").exists())
 
     def test_job_subprocess_does_not_remove_indexes_at_exit(self):
         self.raw.write_text("real")
         code = (
             "import sys; sys.path.insert(0, %r); sys.argv = ['snakemake', '--target-jobs', 'r:x=1'];"
             "from scripts.index_compression import restore_indexes;"
-            "restore_indexes({'species': {'Sp': {}}}, dryrun=False)"
+            "restore_indexes({'species': {'Sp': {}}})"
         ) % str(Path(__file__).resolve().parents[2] / "workflow")
         subprocess.run([sys.executable, "-c", code], check=True)
         self.assertTrue(self.raw.exists())
@@ -124,18 +133,6 @@ class IndexCompressionTest(unittest.TestCase):
         self.assertIn("a.fa.rev.2.bt2.gz", index_archives("a.fa", "bowtie2"))
         self.assertIn("a.fa.4.ebwt.gz", index_archives("a.fa", "bowtie"))
         self.assertTrue(re.fullmatch(INDEX_REGEX + r"\.gz", "x/a.fa.rev.1.bt2.gz"))
-
-    def test_dryrun_detection(self):
-        for argv in (["--dryrun"], ["--dry-run"], ["-n"], ["-np"], ["-nq"], ["-pn"]):
-            self.assertTrue(is_dryrun(["snakemake", "--cores", "4"] + argv), argv)
-        for argv in (
-            ["--cores", "4"],
-            ["-p"],
-            ["--rerun-incomplete"],
-            ["-c4"],
-            ["--notemp"],
-        ):
-            self.assertFalse(is_dryrun(["snakemake"] + argv), argv)
 
     def test_mapper_lookup_and_fallback(self):
         cfg = {
