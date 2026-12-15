@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- **CITATION.cff**: GitHub's "Cite this repository" button and Zenodo now point to the bioRxiv paper and list all three authors.
+
 ## [2.3.0] - 2026-12-15
 
 ### New Features
