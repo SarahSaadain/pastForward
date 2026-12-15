@@ -1,34 +1,14 @@
 ####################################################
 # Snakemake rules
 ####################################################
-_dyn_settings = (
-    config.get("pipeline", {})
-    .get("reveal_module", {})
-    .get("mapping", {})
-    .get("settings", {})
-)
-_dyn_mapper = _dyn_settings.get("mapper", "bwa-mem2")
-_BWA_ALN_DEFAULTS = (
-    "-n 0.01 -k 2 -l 1024 -o 2"  # Oliva et al. 2021 (10.1093/bib/bbab076)
-)
-_MINIMAP2_DEFAULTS = "-ax sr"
-_dyn_mapper_extra = _dyn_settings.get(
-    "mapper_extra_params",
-    (
-        _BWA_ALN_DEFAULTS
-        if _dyn_mapper == "bwa-aln"
-        else (_MINIMAP2_DEFAULTS if _dyn_mapper == "minimap2" else "")
-    ),
-)
+_dyn_settings = _setting("reveal_module", "mapping", "settings", default={})
+_dyn_mapper = _dyn_settings.get("mapper", "bwa-mem3")
+_dyn_mapper_extra = _mapper_extra(_dyn_settings, _dyn_mapper)
 _dyn_keep_mapped_bam = _dyn_settings.get("keep_mapped_bam", False)
 _dyn_min_mapq_scg = _dyn_settings.get("min_mapq_scg", 0)
 _dyn_min_mapq_fle = _dyn_settings.get("min_mapq_fle", 0)
-_comp_execute = (
-    config.get("pipeline", {})
-    .get("reveal_module", {})
-    .get("mapping", {})
-    .get("settings", {})
-    .get("competitive_mapping", False)
+_comp_execute = _setting(
+    "reveal_module", "mapping", "settings", "competitive_mapping", default=False
 )
 
 _MAPPED_BAM = "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sorted.bam"
@@ -36,163 +16,10 @@ _MAPPED_BAI = f"{_MAPPED_BAM}.bai"
 _MAPPED_BAM_PRECOMP = "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sorted.precomp.bam"
 _MAPPED_BAM_PREMAPQ = "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sorted.premapq.bam"
 
-if _dyn_mapper == "minimap2":
 
-    rule index_library_for_mapping_minimap2:
-        input:
-            target="{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta",
-        output:
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta.mmi",
-        log:
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg_minimap2_index.log",
-        message:
-            "Indexing SCG and Feature library {input} with minimap2"
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/minimap2/index"
-
-    rule map_reads_to_scg_feature_library_minimap2:
-        input:
-            query=["{species}/results/read_module/reads_merged/{individual}.fastq.gz"],
-            target="{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta.mmi",
-        output:
-            temp(
-                "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sorted.with_unmapped.bam"
-            ),
-        log:
-            "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg_minimap2.log",
-        threads: 10
-        params:
-            extra=_dyn_mapper_extra,
-            sorting="coordinate",
-        message:
-            "Mapping reads of {wildcards.individual} to {wildcards.species} SCG and Feature library with minimap2"
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/minimap2/aligner"
-
-elif _dyn_mapper == "bwa-aln":
-
-    rule index_library_for_mapping_bwa_aln:
-        input:
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta",
-        output:
-            multiext(
-                "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta",
-                ".amb",
-                ".ann",
-                ".bwt",
-                ".pac",
-                ".sa",
-            ),
-        log:
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg_bwa_aln_index.log",
-        message:
-            "Indexing SCG and Feature library {input} with BWA (for BWA ALN)"
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/bwa/index"
-
-    rule align_reads_to_library_bwa_aln:
-        input:
-            fastq="{species}/results/read_module/reads_merged/{individual}.fastq.gz",
-            idx=multiext(
-                "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta",
-                ".amb",
-                ".ann",
-                ".bwt",
-                ".pac",
-                ".sa",
-            ),
-        output:
-            temp(
-                "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sai"
-            ),
-        log:
-            "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg_bwa_aln.log",
-        threads: 10
-        params:
-            extra=_dyn_mapper_extra,
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/bwa/aln"
-
-    rule map_reads_to_scg_feature_library_bwa_aln:
-        input:
-            fastq="{species}/results/read_module/reads_merged/{individual}.fastq.gz",
-            sai="{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sai",
-            idx=multiext(
-                "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta",
-                ".amb",
-                ".ann",
-                ".bwt",
-                ".pac",
-                ".sa",
-            ),
-        output:
-            temp(
-                "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.unsorted.with_unmapped.bam"
-            ),
-        log:
-            "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg_bwa_samse.log",
-        threads: 1
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/bwa/samse"
-
-    rule sort_bam_reads_to_library:
-        input:
-            "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.unsorted.with_unmapped.bam",
-        output:
-            "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sorted.with_unmapped.bam",
-        log:
-            "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg_sort_bam.log",
-        threads: 8
-        message:
-            "Sorting BAM file for {input}"
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/samtools/sort"
-
-else:
-
-    # bwa-mem2 (default)
-    rule index_library_for_mapping_bwa_mem2:
-        input:
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta",
-        output:
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta.0123",
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta.amb",
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta.ann",
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta.bwt.2bit.64",
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta.pac",
-        log:
-            "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg_bwa_index.log",
-        message:
-            "Indexing SCG and Feature library {input} with BWA-MEM2"
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/bwa-mem2/index"
-
-    rule map_reads_to_scg_feature_library_bwa_mem2:
-        input:
-            reads=["{species}/results/read_module/reads_merged/{individual}.fastq.gz"],
-            idx=multiext(
-                "{species}/processed/reveal_module/{feature_library}/library/{feature_library}_and_scg.suffixed.fasta",
-                ".amb",
-                ".ann",
-                ".bwt.2bit.64",
-                ".pac",
-                ".0123",
-            ),
-        output:
-            temp(
-                "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg.sorted.with_unmapped.bam"
-            ),
-        log:
-            "{species}/processed/reveal_module/{feature_library}/mapped/{individual}_{feature_library}_and_scg_bwa.log",
-        threads: 10
-        params:
-            extra=_dyn_mapper_extra,
-            sort="samtools",
-            sort_order="coordinate",
-        message:
-            "Mapping reads of {wildcards.individual} to {wildcards.species} SCG and Feature library with BWA-MEM2"
-        wrapper:
-            f"{WRAPPER_VERSION}/bio/bwa-mem2/mem"
+# One file per mapper in mappers/ holds its index and mapping rule(s).
+# Name = mapper with "-" as "_" (bwa-mem2 -> bwa_mem2.smk).
+include: f"mappers/{_dyn_mapper.replace('-', '_')}.smk"
 
 
 if _comp_execute:

@@ -9,7 +9,6 @@ pastForward runs on two free tools:
 * **Conda** installs and manages all the other software the pipeline needs.
 * **Snakemake** runs the pipeline itself and can be installed using conda. Version **9.26.1** or newer is required.
 
-
 ## Step 1: Install Conda
 
 If you don't already have conda, install [Miniforge](https://github.com/conda-forge/miniforge). Follow the instructions for your operating system.
@@ -23,6 +22,8 @@ conda create -c conda-forge -c bioconda -c nodefaults -n snakemake snakemake   #
 conda activate snakemake                                                      # every new terminal, before using pastForward
 snakemake --help                                                              # sanity check, should print the help page
 ```
+
+Shortcut: you can skip this step. After Step 3, run `./pastForward install` from your project folder. It reuses a `snakemake` env that is new enough, or else creates a `pastforward` conda env with Snakemake (then use `conda activate pastforward` instead), and once you have a `config/config.yaml` it also installs every tool the pipeline needs, so the first run does not stop to do it.
 
 For more installation options, see the [Snakemake documentation](https://snakemake.readthedocs.io/en/stable/getting_started/installation.html).
 
@@ -75,7 +76,7 @@ Or let pastForward do step 1 for you. Run `./pastForward tools create-species Dm
 
 #### Providing Your Data
 
-The simplest option: drop your raw read files and reference genome inside the `<species>` folder. The first time you run pastForward, it finds them and moves them to the right place. This shortcut only works for reads and the reference genome. REVEAL input files (feature library, and optionally SCG) must go in their specific folders, not just anywhere in `<species>`.
+The simplest option: drop your raw read files and reference genome inside the `<species>` folder. When you run pastForward, it finds them and moves them to the right place. Read files added to `<species>` after the first run are moved too. This shortcut only works for reads and the reference genome. REVEAL input files (feature library, and optionally SCG) must go in their specific folders, not just anywhere in `<species>`.
 
 If you want to put the files straight into their final location, put them here:
 
@@ -88,6 +89,8 @@ If your files are large, shared with other tools, or already live somewhere else
 
 For reads, `./pastForward tools link-reads --source /path/to/reads --species Dmel` makes those symlinks for you. It links every `*.fastq.gz` and `*.fq.gz` file in that folder into `Dmel/input/read_module/`, keeping the original file names. It warns about any name that doesn't follow the convention below, so you can rename those links.
 
+The same works for FASTA files. `./pastForward tools link-reference --source /path/to/genome.fna` links a reference (or every FASTA in a folder) into `<species>/input/reference_module/`. `./pastForward tools link-feature-library --source /path/to/te.fa --competition /path/to/competition.fa` links a feature library into `<species>/input/reveal_module/feature_library/`, and the optional `--competition` file into `<species>/input/reveal_module/competition/` (only one competition FASTA is allowed). In all three tools `--species` can be left out when the project has only one species.
+
 #### Storing Species Data Elsewhere
 
 > This is an optional, advanced feature. Skip this section if your data lives inside the project folder as shown above. That's the default, and most people don't need to change it.
@@ -95,7 +98,7 @@ For reads, `./pastForward tools link-reads --source /path/to/reads --species Dme
 If you'd rather keep some or all of a species' data elsewhere (a different disk, a shared network drive, or a folder outside the project entirely), set one or more of the following optional settings under `species.<key>` in `config.yaml`. If you don't set any of these, nothing changes from the default behavior described above.
 
 | Setting | Overrides |
-|---|---|
+| --- | --- |
 | `species_dir` | The whole species root. Must contain the same `input/{read_module,reference_module,reveal_module/{scg,feature_library,competition}}`, `processed/`, `results/` layout as a normal species folder. Used as the default target for every setting below. |
 | `reads_dir` | `<species>/input/read_module/` |
 | `reference_dir` | `<species>/input/reference_module/` |

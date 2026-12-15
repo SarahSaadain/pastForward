@@ -3,7 +3,7 @@
 ####################################################
 
 
-# Rule: Run ECMSD for taxonomic screening
+# Rule: Move a raw read file placed directly in the species folder into input/read_module/
 rule prepare_raw_reads:
     input:
         raw_read="{species}/{raw_read}",

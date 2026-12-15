@@ -4,4 +4,4 @@ channels:
   - bioconda
   - defaults
 dependencies:
-  - ecmsd=1.*
+  - ecmsd>=1.4.0,<2

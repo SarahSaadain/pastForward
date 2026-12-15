@@ -1,14 +1,14 @@
 # Module-level settings for rules
 ####################################################
 
-_ecmsd_taxonomic_hierarchy = (
-    config.get("pipeline", {})
-    .get("read_module", {})
-    .get("taxonomic_screening", {})
-    .get("tools", {})
-    .get("ecmsd", {})
-    .get("settings", {})
-    .get("taxonomic_hierarchy", "species")
+_ecmsd_taxonomic_hierarchy = _setting(
+    "read_module",
+    "taxonomic_screening",
+    "tools",
+    "ecmsd",
+    "settings",
+    "taxonomic_hierarchy",
+    default="species",
 )
 
 _ecmsd_tax_hierarchy_proportions_txt_output = f"{{species}}/results/read_module/taxonomic_screening/ecmsd/{{individual}}/{{sample}}/mapping/{{sample}}_Mito_summary_{_ecmsd_taxonomic_hierarchy}_proportions.txt"
@@ -21,34 +21,32 @@ _ecmsd_tax_hierarchy_summary_txt_output = f"{{species}}/results/read_module/taxo
 
 rule ecmsd_database_setup:
     output:
-        directory("resources/ecmsd_database"),
+        [os.path.join(_ecmsd_db_folder(), f) for f in _ECMSD_DB_FILES],
     log:
         "resources/ecmsd_database_setup.log",
     conda:
         ECMSD_CONDA_ENV
+    params:
+        db_folder=lambda wildcards, output: os.path.dirname(output[0]),
     message:
         "Setting up ECMSD database."
     shell:
         """
-        ECMSD --create-db --db-folder "{output}" >"{log}" 2>&1
+        mkdir -p "{params.db_folder}"
+        ECMSD --create-db --db-folder "{params.db_folder}" >"{log}" 2>&1
         """
 
 
 rule ecmsd_taxonomic_screening:
     input:
         fastq="{species}/processed/read_module/reads_quality_filtered/{sample}_quality_filtered_final.fastq.gz",
-        database=lambda wildcards: config.get("pipeline", {})
-        .get("read_module", {})
-        .get("taxonomic_screening", {})
-        .get("tools", {})
-        .get("ecmsd", {})
-        .get("settings", {})
-        .get("database")
-        or "resources/ecmsd_database",
+        database=_ecmsd_database_input,
     # ECMSD also writes {sample}_Mito_summary_{hierarchy}_{ReadLengths,Proportions}.png next to
     # the files below, but only when the sample has hits to plot - an empty result yields the
     # tables and no plots. They are deliberately not declared as outputs, so a sample with no
-    # hits does not fail the rule.
+    # hits does not fail the rule. ECMSD >= 1.4.0 also writes {sample}_Mito_calls.txt (one row
+    # per call with its status, the main result) and {sample}_Mito_reference_evidence.txt. The
+    # pipeline reads the status from the status column of the proportions table instead.
     output:
         summary="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}/{sample}/mapping/{sample}_Mito_summary.txt",
         paf="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}/{sample}/mapping/{sample}_Mito.paf.gz",
@@ -62,35 +60,45 @@ rule ecmsd_taxonomic_screening:
         ECMSD_CONDA_ENV
     threads: 15
     params:
-        cov_threshold=config.get("pipeline", {})
-        .get("read_module", {})
-        .get("taxonomic_screening", {})
-        .get("tools", {})
-        .get("ecmsd", {})
-        .get("settings", {})
-        .get("cov_threshold", 25),
-        top_n=config.get("pipeline", {})
-        .get("read_module", {})
-        .get("taxonomic_screening", {})
-        .get("tools", {})
-        .get("ecmsd", {})
-        .get("settings", {})
-        .get("top_n", 25),
-        mapping_quality=config.get("pipeline", {})
-        .get("read_module", {})
-        .get("taxonomic_screening", {})
-        .get("tools", {})
-        .get("ecmsd", {})
-        .get("settings", {})
-        .get("mapping_quality", 20),
-        taxonomic_hierarchy=config.get("pipeline", {})
-        .get("read_module", {})
-        .get("taxonomic_screening", {})
-        .get("tools", {})
-        .get("ecmsd", {})
-        .get("settings", {})
-        .get("taxonomic_hierarchy", "species"),
+        cov_threshold=_setting(
+            "read_module",
+            "taxonomic_screening",
+            "tools",
+            "ecmsd",
+            "settings",
+            "cov_threshold",
+            default=10,
+        ),
+        top_n=_setting(
+            "read_module",
+            "taxonomic_screening",
+            "tools",
+            "ecmsd",
+            "settings",
+            "top_n",
+            default=25,
+        ),
+        mapping_quality=_setting(
+            "read_module",
+            "taxonomic_screening",
+            "tools",
+            "ecmsd",
+            "settings",
+            "mapping_quality",
+            default=0,
+        ),
+        taxonomic_hierarchy=_setting(
+            "read_module",
+            "taxonomic_screening",
+            "tools",
+            "ecmsd",
+            "settings",
+            "taxonomic_hierarchy",
+            default="species",
+        ),
         prefix="{sample}",
+        db_folder=_ecmsd_db_folder,
+        db_files=_ECMSD_DB_FILES,
     message:
         "Running ECMSD taxonomic screening for {input.fastq}"
     shell:
@@ -102,6 +110,14 @@ rule ecmsd_taxonomic_screening:
         echo "Input FASTQ: {input.fastq}" >>"{log}" 2>&1
         echo "Output folder: $outdir" >>"{log}" 2>&1
 
+        # ECMSD rebuilds a broken database inside the job, and parallel jobs would race on it.
+        for f in {params.db_files}; do
+            if [ ! -s "{params.db_folder}/$f" ]; then
+                echo "ERROR: ECMSD database file {params.db_folder}/$f is missing or empty. Build the database once with: ECMSD --create-db --db-folder {params.db_folder}" >>"{log}"
+                exit 1
+            fi
+        done
+
         ECMSD \
             --fwd "{input.fastq}" \
             --out "$outdir" \
@@ -111,14 +127,14 @@ rule ecmsd_taxonomic_screening:
             --top-n {params.top_n} \
             --mapping_quality {params.mapping_quality} \
             --taxonomic-hierarchy "{params.taxonomic_hierarchy}" \
-            --db-folder "{input.database}" \
+            --db-folder "{params.db_folder}" \
             --force >>"{log}" 2>&1
         """
 
 
 rule ecmsd_merge_hits_per_individual:
     input:
-        lambda wildcards: expand(
+        hits=lambda wildcards: expand(
             _ecmsd_tax_hierarchy_proportions_txt_output,
             sample=get_samples_for_species_individual(
                 wildcards.species, wildcards.individual
@@ -126,8 +142,16 @@ rule ecmsd_merge_hits_per_individual:
             species=wildcards.species,
             individual=wildcards.individual,
         ),
+        counts=lambda wildcards: expand(
+            "{species}/processed/read_module/statistics/{sample}_quality_filtered.count",
+            sample=get_samples_for_species_individual(
+                wildcards.species, wildcards.individual
+            ),
+            species=wildcards.species,
+        ),
     output:
-        "{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.tsv",
+        hits="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.tsv",
+        status="{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_calls_status.tsv",
     log:
         "{species}/results/read_module/taxonomic_screening/ecmsd/{individual}_Mito_summary_hits_combined.log",
     conda:

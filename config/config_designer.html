@@ -432,6 +432,15 @@
           Turn on only to resume an interrupted run without reprocessing completed steps, and only when you know the
           inputs have not changed.
         </p>
+        <div class="field" style="margin-top:12px">
+          <label>Container image (.sif)</label>
+          <input type="text" id="global_container" value="" placeholder="e.g. /path/to/pastForward.sif" oninput="render()">
+        </div>
+        <p class="hint" style="margin-top:6px">
+          <span class="def-pill off" style="vertical-align:middle">Default: unset</span>
+          Absolute path to an image you built with the container build script. It is used only when you run with
+          <code>--sdm conda apptainer</code>. Leave empty to run in conda envs.
+        </p>
       </div>
     </div>
 
@@ -556,7 +565,7 @@
                   <span class="opt-tag">optional</span>
                 </div>
                 <div class="opt-body" id="ar_adv_body">
-                  <div class="field-row" style="grid-template-columns: 1fr 1fr 1fr">
+                  <div class="field-row" style="grid-template-columns: 1fr 1fr 1fr 1fr">
                     <div class="field">
                       <label>Poly-X Min Len</label>
                       <input type="number" id="ar_polyx" value="5" min="0" oninput="render()">
@@ -572,8 +581,17 @@
                       <input type="number" id="ar_nbase" value="5" min="0" oninput="render()">
                       <p class="hint">Default: 5. Max number of N bases allowed in a read.</p>
                     </div>
+                    <div class="field">
+                      <label>Merge Min Overlap</label>
+                      <input type="number" id="ar_overlap" value="" placeholder="10" min="1" oninput="render()">
+                      <p class="hint">Default: 10 (leave empty). Min overlap (bp) to merge a read pair. fastp's own default is 30, EAGER/paleomix use 11.</p>
+                    </div>
                   </div>
                 </div>
+              </div>
+              <div class="field">
+                <label><input type="checkbox" id="qf_keep" onchange="render()"> Keep final reads (keep_reads)</label>
+                <p class="hint">Default: off. Keeps the adapter-removed, quality-filtered FASTQ and links (same disk) or copies (other disk) it to results/read_module/reads_final/.</p>
               </div>
               <div class="opt-group">
                 <div class="opt-header" id="ar_adp_hdr">
@@ -594,6 +612,10 @@
                     <input type="text" id="ar_r2" value="AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT" oninput="render()">
                   </div>
                 </div>
+              </div>
+              <div class="field">
+                <label><input type="checkbox" id="ar_keep" onchange="render()"> Keep adapter-removed reads (keep_reads)</label>
+                <p class="hint">Default: off. Keeps the adapter-removed FASTQ and links (same disk) or copies (other disk) it to results/read_module/reads_trimmed_final/.</p>
               </div>
               <div class="opt-group">
                 <div class="opt-header" id="ar_xp_hdr">
@@ -662,6 +684,16 @@
                       <input type="number" id="qf_nbase" value="5" min="0" oninput="render()">
                       <p class="hint">Default: 5. Max number of N bases allowed in a read.</p>
                     </div>
+                    <div class="field">
+                      <label><input type="checkbox" id="qf_trim" onchange="render()"> Trim low-quality bases</label>
+                      <input type="number" id="qf_trimq" value="2" min="1" max="41" oninput="render()">
+                      <p class="hint">Default: off. When on, trims bases below this quality from both read ends, like AdapterRemoval --trimqualities. aDNA: ~2.</p>
+                    </div>
+                    <div class="field">
+                      <label>Trim Window Size</label>
+                      <input type="number" id="qf_trimw" value="1" min="1" max="1000" oninput="render()">
+                      <p class="hint">Default: 1 (per base, like AdapterRemoval). Larger = trim until the window mean reaches the quality.</p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -714,7 +746,7 @@
                     <div class="field" style="margin-top:8px">
                       <label>Version source</label>
                       <select id="ca_ecmsd_vs" onchange="render()">
-                        <option value="conda" selected>conda (bioconda-packaged ecmsd=1.*)</option>
+                        <option value="conda" selected>conda (bioconda-packaged ecmsd>=1.4.0)</option>
                         <option value="latest_release">latest_release (always newest GitHub release)</option>
                         <option value="dev">dev [experimental] (tip of ECMSD's development branch)</option>
                       </select>
@@ -732,7 +764,7 @@
                     <div class="field" style="margin-top:8px">
                       <label>Database Path</label>
                       <input type="text" id="ca_ecmsd_db" value="" placeholder="resources/ecmsd_database" oninput="render()">
-                      <p class="hint">Path to the ECMSD database folder. If not set, the pipeline auto-creates a database at <code>resources/ecmsd_database</code> via <code>ECMSD --create-db</code>.</p>
+                      <p class="hint">Path to the ECMSD database folder. If not set, the database is at <code>resources/ecmsd_database</code>. A missing or partly built database is built once at this path via <code>ECMSD --create-db</code>, before any sample is screened.</p>
                     </div>
                   </div>
                 </div>
@@ -745,8 +777,8 @@
                   <div class="opt-body" id="ca_ecmsd_adv_body">
                     <div class="field" style="margin-top:8px">
                       <label>Coverage threshold (%)</label>
-                      <input type="number" id="ca_ecmsd_cov_threshold" value="25" min="0" max="100" oninput="render()">
-                      <p class="hint">Default: 25. Minimum % of reference covered by reads to retain it.</p>
+                      <input type="number" id="ca_ecmsd_cov_threshold" value="10" min="0" max="100" oninput="render()">
+                      <p class="hint">Default: 10. Minimum % of reference covered by reads to retain it.</p>
                     </div>
                     <div class="field">
                       <label>Top N</label>
@@ -755,8 +787,8 @@
                     </div>
                     <div class="field">
                       <label>Mapping quality</label>
-                      <input type="number" id="ca_ecmsd_mq" value="20" min="0" max="60" oninput="render()">
-                      <p class="hint">Default: 20. Minimum mapping quality score to include a read.</p>
+                      <input type="number" id="ca_ecmsd_mq" value="0" min="0" max="60" oninput="render()">
+                      <p class="hint">Default: 0 (no MAPQ filter). Minimum mapping quality score to include a read.</p>
                     </div>
                     <div class="field">
                       <label>Taxonomic hierarchy</label>
@@ -867,14 +899,19 @@
               coordinate-sorted and indexed. The unsorted BAM is discarded to save disk space.
               The <strong>pre-dedup sorted BAM</strong> is used for <strong>Preseq</strong> library complexity estimation
               &mdash; running Preseq after deduplication would remove the duplication information it requires, producing invalid estimates.
-              <div class="when-hint"><span class="def-pill on">Default: ON</span>Mapping always runs when Reference Processing is enabled — it is the core step that all downstream analyses depend on. Choose your mapper based on your data: <strong>bwa-aln</strong> for typical short aDNA reads (&lt;70 bp), <strong>bwa-mem2</strong> for longer reads or speed, <strong>minimap2</strong> for highly divergent references.</div>
+              <div class="when-hint"><span class="def-pill on">Default: ON</span>Mapping always runs when Reference Processing is enabled — it is the core step that all downstream analyses depend on. Choose your mapper based on your data: <strong>bowtie</strong> for reads under 50 bp, <strong>bwa-aln</strong> for typical short aDNA reads (&lt;70 bp), <strong>bwa-mem</strong>, <strong>bwa-mem2</strong>, <strong>bwa-mem3</strong> or <strong>minibwa</strong> from about 70 bp, <strong>bowtie2</strong> from about 50 bp, <strong>minimap2</strong> above 100 bp or for highly divergent references.</div>
             </div>
             <div class="subsection-body open">
               <div class="field">
                 <label>Mapper</label>
                 <select id="rp_mapper" onchange="mapperInfo('rp_mapper','rp_minfo'); render()">
                   <option value="bwa-aln">bwa-aln</option>
-                  <option value="bwa-mem2" selected>bwa-mem2</option>
+                  <option value="bwa-mem">bwa-mem</option>
+                  <option value="bwa-mem2">bwa-mem2</option>
+                  <option value="bwa-mem3" selected>bwa-mem3</option>
+                  <option value="minibwa">minibwa</option>
+                  <option value="bowtie">bowtie</option>
+                  <option value="bowtie2">bowtie2</option>
                   <option value="minimap2">minimap2</option>
                 </select>
                 <div class="mapper-info" id="rp_minfo">Classic seed-and-extend, well-suited for short aDNA reads.</div>
@@ -893,6 +930,10 @@
                   </div>
                 </div>
               </div>
+            </div>
+            <div class="field">
+              <label><input type="checkbox" id="rp_keep" onchange="render()"> Keep sorted BAM (keep_bam)</label>
+              <p class="hint">Default: off. Keeps the sorted BAM and links (same disk) or copies (other disk) it to results/reference_module/&lt;reference&gt;/mapped/.</p>
             </div>
             </div><!-- /.adv-content -->
           </div>
@@ -915,27 +956,21 @@
               ancient and historical DNA and correctly handles merged single-stranded reads.
               If disabled, the sorted BAM from mapping is passed directly to subsequent steps.
               <br><br>
-              To manage memory on references with many contigs, contigs are grouped into clusters and each cluster is
-              deduplicated independently, then merged. The cluster size is configurable below.
+              To run in parallel, whole contigs are grouped into one cluster per core, balanced by reads per contig,
+              and each cluster is deduplicated independently, then merged.
               Each deduplication run produces a histogram and JSON statistics file that feed into MultiQC.
               <div class="when-hint"><span class="def-pill on">Default: ON</span>Leave on for most aDNA analyses — PCR duplicates inflate apparent read depth and bias variant calling. Turn off only if library complexity is very low (duplicate removal would leave too few reads) or if you specifically need the pre-dedup BAM for a downstream tool.</div>
             </div>
             <div class="subsection-body open">
               <div class="field">
-                <label>Min Contigs per Cluster</label>
-                <input type="number" id="dedup_min" value="10" min="1" oninput="render()">
-                <p class="hint">Default: 10. Minimum number of contigs grouped into a cluster. Small contigs below this count are merged together before deduplication.</p>
-              </div>
-              <div class="field">
-                <label>Max Contigs per Cluster</label>
-                <input type="number" id="dedup_max" value="500" min="1" oninput="render()">
-                <p class="hint">Default: 500. Lower values use less memory per cluster but increase runtime due to more merge operations. Reduce (e.g. to 100) only if deduplication is failing on a large, fragmented reference genome.</p>
-              </div>
-              <div class="field">
                 <label>Memory (MB)</label>
-                <input type="number" id="dedup_mem" value="20000" min="1" oninput="render()">
-                <p class="hint">Default: 20000. DeDup's JVM heap (<code>-Xms</code>/<code>-Xmx</code>), also requested from the cluster scheduler as <code>resources.mem_mb</code>. Increase for large reference genomes/BAM files; decrease for small ones to free up cluster resources.</p>
+                <input type="number" id="dedup_mem" value="2000" min="1" oninput="render()">
+                <p class="hint">Default: 2000. Maximum DeDup JVM heap (<code>-Xmx</code>) on the first attempt, also requested from the cluster scheduler as <code>resources.mem_mb</code>. A failed job is retried twice with the heap doubled each time (2000, 4000, 8000 by default). Increase for libraries with very many duplicates or deep mtDNA (<code>OutOfMemoryError: Java heap space</code> in the dedup log after the last retry).</p>
               </div>
+            </div>
+            <div class="field">
+              <label><input type="checkbox" id="dedup_keep" onchange="render()"> Keep deduplicated BAM (keep_bam)</label>
+              <p class="hint">Default: off. Keeps the deduplicated BAM and links (same disk) or copies (other disk) it to results/reference_module/&lt;reference&gt;/mapped/.</p>
             </div>
             </div><!-- /.adv-content -->
           </div>
@@ -962,6 +997,27 @@
               Input BAM is selected dynamically: deduplicated BAM if deduplication is enabled, otherwise the sorted BAM.
               The rescaled BAM is sorted and indexed; the unsorted rescaled BAM is discarded.
               <div class="when-hint"><span class="def-pill on">Default: ON</span>Recommended for any analysis involving variant calling or genotyping — rescaling reduces the influence of damage-induced errors. Turn off if you want to inspect raw damage patterns before deciding, or if your downstream tools model damage explicitly and do not benefit from rescaled base qualities.</div>
+            </div>
+            <div class="field">
+              <label><input type="checkbox" id="dr_keep" onchange="render()"> Keep rescaled BAM (keep_bam)</label>
+              <p class="hint">Default: off. Keeps the rescaled BAM and links (same disk) or copies (other disk) it to results/reference_module/&lt;reference&gt;/mapped/.</p>
+            </div>
+            <div class="field">
+              <label class="lbl" for="dr_down">Downsample (downsample)</label>
+              <input type="number" id="dr_down" value="0" min="0" step="any" oninput="render()">
+              <p class="hint">Default: 0 (all reads). Reads mapDamage uses for the damage tables, plots and model. Below 1 is a fraction of the reads, 1 or more is a number of reads. Faster on large BAMs. Rescaling still covers every read.</p>
+            </div>
+            <div class="field">
+              <label class="lbl" for="dr_seqlen">Seq length (rescale_seqlength)</label>
+              <input type="number" id="dr_seqlen" value="" placeholder="12" min="1" step="1" oninput="render()">
+              <p class="hint">Default: 12 (leave empty). Bases from each read end used for the damage model.</p>
+            </div>
+            <div class="field">
+              <label class="lbl" for="dr_len5">Rescale length 5' (rescale_length_5p)</label>
+              <input type="number" id="dr_len5" value="" placeholder="12" min="0" step="1" oninput="render()">
+              <label class="lbl" for="dr_len3">Rescale length 3' (rescale_length_3p)</label>
+              <input type="number" id="dr_len3" value="" placeholder="12" min="0" step="1" oninput="render()">
+              <p class="hint">Default: same as seq length (leave empty). Bases rescaled at each end. 0 = no rescaling at that end. Must not exceed seq length.</p>
             </div>
             </div><!-- /.adv-content -->
           </div>
@@ -998,6 +1054,35 @@
             </div><!-- /.adv-content -->
           </div>
 
+          <!-- BAM Filtering -->
+          <div class="subsection">
+            <div class="subsection-header clickable" onclick="toggleSub(this)">
+              <span class="sdot off" id="d_bf"></span>
+              <span class="subsection-title">BAM Filtering</span>
+              <label class="toggle" onclick="event.stopPropagation()">
+                <input type="checkbox" id="bf_exec" onchange="dot('bf_exec','d_bf'); render()">
+                <span class="slider"></span>
+              </label>
+              <span class="sub-chevron">&#9654;</span>
+            </div>
+            <div class="adv-content">
+            <div class="step-desc">
+              Keep only reads with enough mapping quality and length in the final BAM. Unmapped reads have MAPQ 0, so a MAPQ filter above 0 drops them.
+              <div class="when-hint"><span class="def-pill off">Default: OFF</span>Statistics still describe the unfiltered BAM.</div>
+            </div>
+            <div class="subsection-body open">
+              <div class="field">
+                <label class="lbl" for="bf_mapq">Min MAPQ (min_mapq)</label>
+                <input type="number" id="bf_mapq" value="0" min="0" step="1" oninput="render()">
+              </div>
+              <div class="field">
+                <label class="lbl" for="bf_len">Min read length, bp (min_read_length)</label>
+                <input type="number" id="bf_len" value="0" min="0" step="1" oninput="render()">
+              </div>
+            </div>
+            </div><!-- /.adv-content -->
+          </div>
+
           <!-- BAM Analysis -->
           <div class="subsection">
             <div class="subsection-header clickable" onclick="toggleSub(this)">
@@ -1025,6 +1110,13 @@
                   <span class="slider"></span>
                 </label>
                 <label class="lbl" for="da_exec">Damage analysis <span style="font-size:.7rem;color:var(--text-muted)">(mapDamage2 — damage visualisation &amp; statistics)</span></label>
+              </div>
+              <div class="toggle-wrap" style="margin-top:6px">
+                <label class="toggle">
+                  <input type="checkbox" id="rp_coverage_analysis" checked onchange="render()">
+                  <span class="slider"></span>
+                </label>
+                <label class="lbl" for="rp_coverage_analysis">Coverage analysis <span style="font-size:.7rem;color:var(--text-muted)">(samtools depth: depth/breadth plots, MultiQC coverage sections, authenticity depth columns; reads the whole final BAM once)</span></label>
               </div>
               <div class="toggle-wrap" style="margin-top:6px">
                 <label class="toggle">
@@ -1072,6 +1164,38 @@
                   <span class="slider"></span>
                 </label>
                 <label class="lbl" for="cov_samtools_stats">Include samtools stats in MultiQC reports</label>
+              </div>
+              <div class="toggle-wrap" style="margin-top:6px">
+                <label class="toggle">
+                  <input type="checkbox" id="cov_auth" checked onchange="render()">
+                  <span class="slider"></span>
+                </label>
+                <label class="lbl" for="cov_auth">Write an authenticity triage table per species and reference (verdict ok / check / no_data)</label>
+              </div>
+              <div class="field" style="margin-top:6px;margin-left:44px;max-width:220px">
+                <label>Min Endogenous %</label>
+                <input type="number" id="cov_auth_endo" value="10" min="0" step="0.1" oninput="render()">
+                <p class="hint">Default: 10. Below this, the individual gets check.</p>
+              </div>
+              <div class="field" style="margin-top:6px;margin-left:44px;max-width:220px">
+                <label>Min 5' C-to-T at Position 1</label>
+                <input type="number" id="cov_auth_ct5p" value="0.01" min="0" step="0.001" oninput="render()">
+                <p class="hint">Default: 0.01. Below this, the damage signal is low, for example a modern control or modern contamination.</p>
+              </div>
+              <div class="field" style="margin-top:6px;margin-left:44px;max-width:220px">
+                <label>Min Median Mapped Length</label>
+                <input type="number" id="cov_auth_len" value="30" min="0" step="1" oninput="render()">
+                <p class="hint">Default: 30. Shorter mapped reads point to spurious, often bacterial, mappings.</p>
+              </div>
+              <div class="field" style="margin-top:6px;margin-left:44px;max-width:220px">
+                <label>Max Duplicate Rate</label>
+                <input type="number" id="cov_auth_dup" value="0.5" min="0" step="0.05" oninput="render()">
+                <p class="hint">Default: 0.5. Above this, the library is close to exhausted. Needs deduplication.</p>
+              </div>
+              <div class="field" style="margin-top:6px;margin-left:44px;max-width:220px">
+                <label>Min Mean Depth</label>
+                <input type="number" id="cov_auth_depth" value="1" min="0" step="0.1" oninput="render()">
+                <p class="hint">Default: 1. Below this, coverage is low.</p>
               </div>
               <div class="toggle-wrap" style="margin-top:6px">
                 <label class="toggle">
@@ -1205,7 +1329,12 @@
                 <select id="scg_mapper" onchange="mapperInfo('scg_mapper','scg_minfo'); render()">
                   <option value="" selected>inherit from REVEAL mapper</option>
                   <option value="bwa-aln">bwa-aln</option>
+                  <option value="bwa-mem">bwa-mem</option>
                   <option value="bwa-mem2">bwa-mem2</option>
+                  <option value="bwa-mem3">bwa-mem3</option>
+                  <option value="minibwa">minibwa</option>
+                  <option value="bowtie">bowtie</option>
+                  <option value="bowtie2">bowtie2</option>
                   <option value="minimap2">minimap2</option>
                 </select>
                 <div class="mapper-info" id="scg_minfo">Uses the same mapper as the REVEAL feature-library mapping by default.</div>
@@ -1269,14 +1398,19 @@
               TE/feature sequences (suffixed <code>_fle</code>) and single-copy gene sequences (suffixed <code>_scg</code>).
               Unmapped reads are discarded immediately after conversion from SAM to BAM to reduce file sizes.
               Multiple feature libraries per species are supported &mdash; each produces an independent set of results.
-              <div class="when-hint"><span class="def-pill on">Default: ON</span>Mapping always runs when REVEAL is enabled. Use <strong>bwa-aln</strong> for typical short aDNA fragments; switch to <strong>bwa-mem2</strong> for longer reads or higher throughput. The combined SCG + TE library is indexed automatically.</div>
+              <div class="when-hint"><span class="def-pill on">Default: ON</span>Mapping always runs when REVEAL is enabled. Use <strong>bwa-aln</strong> for typical short aDNA fragments; the default <strong>bwa-mem3</strong> suits reads from about 70 bp. The combined SCG + TE library is indexed automatically.</div>
             </div>
             <div class="subsection-body open">
               <div class="field">
                 <label>Mapper</label>
                 <select id="rv_mapper" onchange="mapperInfo('rv_mapper','rv_minfo'); render()">
                   <option value="bwa-aln">bwa-aln</option>
-                  <option value="bwa-mem2" selected>bwa-mem2</option>
+                  <option value="bwa-mem">bwa-mem</option>
+                  <option value="bwa-mem2">bwa-mem2</option>
+                  <option value="bwa-mem3" selected>bwa-mem3</option>
+                  <option value="minibwa">minibwa</option>
+                  <option value="bowtie">bowtie</option>
+                  <option value="bowtie2">bowtie2</option>
                   <option value="minimap2">minimap2</option>
                 </select>
                 <div class="mapper-info" id="rv_minfo">Classic seed-and-extend, well-suited for short aDNA reads.</div>
@@ -1431,6 +1565,13 @@
                 <input type="number" id="viz_mf_indel" value="0.01" min="0" max="1" step="0.001" oninput="render()">
                 <span style="font-size:.68rem;color:var(--text-muted);margin-top:3px;display:block">Minimum allele frequency (0–1) for an indel call (Default: 0.01)</span>
               </div>
+              <div class="toggle-wrap" style="margin-top:8px">
+                <label class="toggle">
+                  <input type="checkbox" id="viz_gc_correction" checked onchange="render()">
+                  <span class="slider"></span>
+                </label>
+                <label class="lbl" for="viz_gc_correction">GC correction <span style="color:var(--text-muted);font-size:.75em">(default: on — fits one per sample on all BUSCO SCG candidates; skipped with a warning when the SCG selector does not run)</span></label>
+              </div>
 
               <p style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin:14px 0 8px;border-top:1px solid var(--border);padding-top:12px">Normalisation (normalize-so)</p>
               <div class="field">
@@ -1445,10 +1586,10 @@
               </div>
               <div class="toggle-wrap" style="margin-top:8px">
                 <label class="toggle">
-                  <input type="checkbox" id="viz_skip_low_cov" onchange="render()">
+                  <input type="checkbox" id="viz_skip_low_cov" checked onchange="render()">
                   <span class="slider"></span>
                 </label>
-                <label class="lbl" for="viz_skip_low_cov">Skip individuals with too-low SCG coverage to normalize <span style="color:var(--text-muted);font-size:.75em">(default: off — otherwise a single low-coverage individual fails the species-level comparison/plot; excluded individuals are listed in <code>*_excluded_individuals.tsv</code>)</span></label>
+                <label class="lbl" for="viz_skip_low_cov">Skip individuals with too-low SCG coverage to normalize <span style="color:var(--text-muted);font-size:.75em">(default: on — turn off to make a single low-coverage individual fail the species-level comparison/plot; excluded individuals are listed in <code>*_excluded_individuals.tsv</code>)</span></label>
               </div>
             </div>
             </div><!-- /.adv-content -->
@@ -1557,7 +1698,12 @@ function optToggle(cbId, bodyId, hdrId) {
 
 const MAPPER_DESC = {
   'bwa-aln':  'Classic seed-and-extend, well-suited for short aDNA reads (Oliva et al. 2021).',
+  'bwa-mem': 'Original bwa mem. Same alignments as bwa-mem2, slower, same index as bwa-aln. Reads from about 70 bp.',
   'bwa-mem2': 'Faster modern reimplementation of bwa-mem; good for longer reads.',
+  'bwa-mem3': 'Maintained, faster successor of bwa-mem2 (bwa-mem2 alignments plus fixes; --compat for exact legacy output). Reads from about 70 bp.',
+  'minibwa':  'Successor of bwa-mem for short reads by Heng Li, about twice as fast as bwa-mem2 (new algorithm, alignments differ). Reads from about 70 bp.',
+  'bowtie':   'Original bowtie, no gapped alignment. For short reads under about 50 bp.',
+  'bowtie2':  'Gapped and local alignment. For reads over about 50 bp.',
   'minimap2': 'Fast versatile aligner — uses preset "-ax sr" for short reads.'
 };
 function mapperInfo(selId, infoId) {
@@ -1698,6 +1844,7 @@ function buildYAML() {
   p(2, '# Global settings');
   p(2, 'global:');
   kv(4, 'skip_existing_files', gb('global_skip'));
+  if (gv('global_container').trim()) kv(4, 'container_image', gv('global_container').trim());
   p(0, '');
   p(2, '# Stages of the pipeline'); p(0, '');
   p(2, '# Raw reads processing');
@@ -1722,12 +1869,14 @@ function buildYAML() {
     kv(8, 'poly_x_min_len', gn('ar_polyx'));
     kv(8, 'unqualified_percent_limit', gn('ar_unqual'));
     kv(8, 'n_base_limit', gn('ar_nbase'));
+    if (gv('ar_overlap') !== '') kv(8, 'merge_min_overlap', gn('ar_overlap'));
   }
   if (gb('ar_adp_en')) {
     p(8, 'adapters_sequences:');
     kv(10, 'r1', gv('ar_r1'));
     kv(10, 'r2', gv('ar_r2'));
   }
+  if (gb('ar_keep')) kv(8, 'keep_reads', true);
   if (gb('ar_xp_en') && gv('ar_xp').trim()) kv(8, 'extra_params', gv('ar_xp'));
   p(0, '');
   p(4, 'quality_filtering:');
@@ -1738,7 +1887,11 @@ function buildYAML() {
   if (gb('qf_adv_en')) {
     kv(8, 'unqualified_percent_limit', gn('qf_unqual'));
     kv(8, 'n_base_limit', gn('qf_nbase'));
+    kv(8, 'trim_low_quality', gb('qf_trim'));
+    kv(8, 'trim_quality', gn('qf_trimq'));
+    kv(8, 'trim_window_size', gn('qf_trimw'));
   }
+  if (gb('qf_keep')) kv(8, 'keep_reads', true);
   p(0, '');
   p(4, 'taxonomic_screening:');
   kv(6, 'execute', gb('ca_exec'));
@@ -1771,26 +1924,42 @@ function buildYAML() {
   p(6, 'settings:');
   kv(8, 'mapper', gv('rp_mapper'));
   if (gb('rp_xp_en') && gv('rp_xp').trim()) kv(8, 'mapper_extra_params', gv('rp_xp'));
+  if (gb('rp_keep')) kv(8, 'keep_bam', true);
   p(0, '');
   p(4, 'deduplication:');
   kv(6, 'execute', gb('dedup_exec'));
   p(6, 'settings:');
-  kv(8, 'min_contigs_per_cluster', gn('dedup_min'));
-  kv(8, 'max_contigs_per_cluster', gn('dedup_max'));
   kv(8, 'mem_mb', gn('dedup_mem'));
+  if (gb('dedup_keep')) kv(8, 'keep_bam', true);
   p(0, '');
   p(4, 'damage_rescaling:');
   kv(6, 'execute', gb('dr_exec'));
+  const drDown = parseFloat(gv('dr_down')) || 0;
+  const drInts = [['dr_seqlen','rescale_seqlength'],['dr_len5','rescale_length_5p'],['dr_len3','rescale_length_3p']]
+    .map(([id,k]) => [k, parseInt(gv(id))]).filter(([k,v]) => !isNaN(v) && (k !== 'rescale_seqlength' || v > 0));
+  if (gb('dr_keep') || drDown > 0 || drInts.length) {
+    p(6, 'settings:');
+    if (gb('dr_keep')) kv(8, 'keep_bam', true);
+    if (drDown > 0) kv(8, 'downsample', drDown);
+    drInts.forEach(([k,v]) => kv(8, k, v));
+  }
   p(0, '');
   p(4, 'filter_unmapped_reads:');
   kv(6, 'execute', gb('fur_exec'));
   p(6, 'settings:');
   kv(8, 'action', gv('fur_action'));
   p(0, '');
+  p(4, 'bam_filtering:');
+  kv(6, 'execute', gb('bf_exec'));
+  p(6, 'settings:');
+  kv(8, 'min_mapq', parseInt(gv('bf_mapq')) || 0);
+  kv(8, 'min_read_length', parseInt(gv('bf_len')) || 0);
+  p(0, '');
   p(4, 'analysis:');
   kv(6, 'execute', gb('cov_exec'));
   p(6, 'settings:');
   kv(8, 'damage_analysis', gb('da_exec'));
+  kv(8, 'coverage_analysis', gb('rp_coverage_analysis'));
   kv(8, 'create_plots', gb('rp_create_plots'));
   kv(8, 'individual_multiqc', gb('cov_individual'));
   kv(8, 'species_multiqc', gb('cov_species'));
@@ -1798,6 +1967,14 @@ function buildYAML() {
   kv(8, 'qualimap', gb('cov_qualimap'));
   kv(8, 'samtools_stats', gb('cov_samtools_stats'));
   kv(8, 'qualimap_mem_mb', gn('cov_qualimap_mem'));
+  kv(8, 'authenticity_summary', gb('cov_auth'));
+  if (gb('cov_auth')) {
+    kv(8, 'authenticity_min_endogenous_percent', isNaN(parseFloat(gv('cov_auth_endo'))) ? 10 : parseFloat(gv('cov_auth_endo')));
+    kv(8, 'authenticity_min_ct_5p_pos1', isNaN(parseFloat(gv('cov_auth_ct5p'))) ? 0.01 : parseFloat(gv('cov_auth_ct5p')));
+    kv(8, 'authenticity_min_median_mapped_length', isNaN(parseFloat(gv('cov_auth_len'))) ? 30 : parseFloat(gv('cov_auth_len')));
+    kv(8, 'authenticity_max_duplicate_rate', isNaN(parseFloat(gv('cov_auth_dup'))) ? 0.5 : parseFloat(gv('cov_auth_dup')));
+    kv(8, 'authenticity_min_mean_depth', isNaN(parseFloat(gv('cov_auth_depth'))) ? 1 : parseFloat(gv('cov_auth_depth')));
+  }
   kv(8, 'snp_divergence_check', gb('cov_snp_div'));
   if (gb('cov_snp_div')) {
     kv(8, 'snp_divergence_method', gv('cov_snp_div_method'));
@@ -1851,6 +2028,7 @@ function buildYAML() {
   kv(8, 'minimum_frequency_snp',     parseFloat(gv('viz_mf_snp')));
   kv(8, 'minimum_count_indel',       gn('viz_mc_indel'));
   kv(8, 'minimum_frequency_indel',   parseFloat(gv('viz_mf_indel')));
+  kv(8, 'gc_correction',             gb('viz_gc_correction'));
   p(4, 'normalization:');
   p(6, 'settings:');
   kv(8, 'end_distance',    gn('viz_end_dist'));
@@ -2000,6 +2178,7 @@ function populateForm(c) {
 
   sv('project_name', c.project_name);
   sb('global_skip',  glob.skip_existing_files);
+  sv('global_container', glob.container_image || '');
 
   sb('rrp_exec',  rrp.execute);
   toggleStage('rrp_body', document.getElementById('rrp_exec'));
@@ -2014,9 +2193,9 @@ function populateForm(c) {
   const ars = ar.settings || {};
   sb('ar_exec', ar.execute); dot('ar_exec','d_ar');
   sv('ar_minq', ars.min_quality); sv('ar_minl', ars.min_length);
-  if (ars.poly_x_min_len !== undefined || ars.unqualified_percent_limit !== undefined || ars.n_base_limit !== undefined) {
+  if (ars.poly_x_min_len !== undefined || ars.unqualified_percent_limit !== undefined || ars.n_base_limit !== undefined || ars.merge_min_overlap !== undefined) {
     setOpt('ar_adv_en','ar_adv_body','ar_adv_hdr', true);
-    sv('ar_polyx', ars.poly_x_min_len); sv('ar_unqual', ars.unqualified_percent_limit); sv('ar_nbase', ars.n_base_limit);
+    sv('ar_polyx', ars.poly_x_min_len); sv('ar_unqual', ars.unqualified_percent_limit); sv('ar_nbase', ars.n_base_limit); sv('ar_overlap', ars.merge_min_overlap);
   } else setOpt('ar_adv_en','ar_adv_body','ar_adv_hdr', false);
   if (ars.adapters_sequences) {
     setOpt('ar_adp_en','ar_adp_body','ar_adp_hdr', true);
@@ -2024,14 +2203,16 @@ function populateForm(c) {
   } else setOpt('ar_adp_en','ar_adp_body','ar_adp_hdr', false);
   if (ars.extra_params !== undefined) { setOpt('ar_xp_en','ar_xp_body','ar_xp_hdr',true); sv('ar_xp',ars.extra_params); }
   else setOpt('ar_xp_en','ar_xp_body','ar_xp_hdr',false);
+  sb('ar_keep', ars.keep_reads === true);
   const qf = rrp.quality_filtering || {};
   const qfs = qf.settings || {};
   sb('qf_exec', qf.execute); dot('qf_exec','d_qf');
   sv('qf_minq', qfs.min_quality); sv('qf_minl', qfs.min_length);
-  if (qfs.unqualified_percent_limit !== undefined || qfs.n_base_limit !== undefined) {
+  if (qfs.unqualified_percent_limit !== undefined || qfs.n_base_limit !== undefined || qfs.trim_low_quality !== undefined || qfs.trim_quality !== undefined || qfs.trim_window_size !== undefined) {
     setOpt('qf_adv_en','qf_adv_body','qf_adv_hdr', true);
-    sv('qf_unqual', qfs.unqualified_percent_limit); sv('qf_nbase', qfs.n_base_limit);
+    sv('qf_unqual', qfs.unqualified_percent_limit); sv('qf_nbase', qfs.n_base_limit); sv('qf_trimq', qfs.trim_quality); sv('qf_trimw', qfs.trim_window_size); sb('qf_trim', qfs.trim_low_quality);
   } else setOpt('qf_adv_en','qf_adv_body','qf_adv_hdr', false);
+  sb('qf_keep', qfs.keep_reads === true);
   // `contamination` is the pre-rename name of `taxonomic_screening`; still loadable here,
   // matching the pipeline's own config_compat fallback. Only the new name is ever written out.
   const ca = rrp.taxonomic_screening || rrp.contamination || {};
@@ -2066,17 +2247,25 @@ function populateForm(c) {
   sv('rp_mapper', rpm.mapper); mapperInfo('rp_mapper','rp_minfo');
   if (rpm.mapper_extra_params !== undefined) { setOpt('rp_xp_en','rp_xp_body','rp_xp_hdr',true); sv('rp_xp',rpm.mapper_extra_params); }
   else setOpt('rp_xp_en','rp_xp_body','rp_xp_hdr',false);
+  sb('rp_keep', rpm.keep_bam === true);
   const ded = rp.deduplication || {};
   sb('dedup_exec', ded.execute); dot('dedup_exec','d_dedup');
-  sv('dedup_min', (ded.settings||{}).min_contigs_per_cluster);
-  sv('dedup_max', (ded.settings||{}).max_contigs_per_cluster);
   sv('dedup_mem', (ded.settings||{}).mem_mb);
+  sb('dedup_keep', (ded.settings||{}).keep_bam === true);
   sb('dr_exec',  (rp.damage_rescaling||{}).execute);              dot('dr_exec','d_dr');
+  sb('dr_keep', ((rp.damage_rescaling||{}).settings||{}).keep_bam === true);
+  sv('dr_down', ((rp.damage_rescaling||{}).settings||{}).downsample);
+  { const drs = (rp.damage_rescaling||{}).settings||{};
+    sv('dr_seqlen', drs.rescale_seqlength); sv('dr_len5', drs.rescale_length_5p); sv('dr_len3', drs.rescale_length_3p); }
+  { const bf = rp.bam_filtering||{};
+    sb('bf_exec', bf.execute); dot('bf_exec','d_bf');
+    sv('bf_mapq', (bf.settings||{}).min_mapq); sv('bf_len', (bf.settings||{}).min_read_length); }
   const fur = rp.filter_unmapped_reads||{};
   sb('fur_exec', fur.execute); dot('fur_exec','d_fur');
   sv('fur_action', (fur.settings||{}).action);
   const rpas = (rp.analysis||{}).settings||{};
   sb('da_exec',        rpas.damage_analysis);
+  sb('rp_coverage_analysis', rpas.coverage_analysis);
   sb('rp_create_plots',rpas.create_plots);
   sb('cov_exec',      (rp.analysis||{}).execute);                  dot('cov_exec','d_cov');
   sb('cov_individual',    rpas.individual_multiqc);
@@ -2085,6 +2274,12 @@ function populateForm(c) {
   sb('cov_qualimap',      rpas.qualimap);
   sb('cov_samtools_stats',rpas.samtools_stats);
   sv('cov_qualimap_mem',  rpas.qualimap_mem_mb);
+  sb('cov_auth',                 rpas.authenticity_summary);
+  sv('cov_auth_endo', rpas.authenticity_min_endogenous_percent);
+  sv('cov_auth_ct5p', rpas.authenticity_min_ct_5p_pos1);
+  sv('cov_auth_len', rpas.authenticity_min_median_mapped_length);
+  sv('cov_auth_dup', rpas.authenticity_max_duplicate_rate);
+  sv('cov_auth_depth', rpas.authenticity_min_mean_depth);
   sb('cov_snp_div',              rpas.snp_divergence_check);
   sv('cov_snp_div_method',       rpas.snp_divergence_method);
   sv('cov_snp_div_z',            rpas.snp_divergence_outlier_zscore);
@@ -2139,6 +2334,7 @@ function populateForm(c) {
   sv('viz_mf_snp',          sos.minimum_frequency_snp       != null ? sos.minimum_frequency_snp       : 0.1);
   sv('viz_mc_indel',        sos.minimum_count_indel         != null ? sos.minimum_count_indel         : 3);
   sv('viz_mf_indel',        sos.minimum_frequency_indel     != null ? sos.minimum_frequency_indel     : 0.01);
+  sb('viz_gc_correction',   sos.gc_correction);
   sv('viz_end_dist',        norms.end_distance               != null ? norms.end_distance               : 100);
   sv('viz_excl_quant',      norms.exclude_quantile           != null ? norms.exclude_quantile           : 25);
   sb('viz_skip_low_cov',    norms.skip_low_coverage_individuals);
@@ -2186,25 +2382,26 @@ function resetDefaults() {
         taxonomic_screening: {
           execute: true,
           tools: {
-            ecmsd: { execute: true, settings: { cov_threshold: 25, top_n: 25, mapping_quality: 20, taxonomic_hierarchy: 'species' } },
+            ecmsd: { execute: true, settings: { cov_threshold: 10, top_n: 25, mapping_quality: 0, taxonomic_hierarchy: 'species' } },
             centrifuge: { execute: true, settings: { include_human_taxid: false } }
           }
         },
       },
       reference_module: {
         execute: true,
-        mapping: { settings: { mapper: 'bwa-mem2' } },
-        deduplication: { execute: true, settings: { min_contigs_per_cluster: 1, max_contigs_per_cluster: 500 } },
+        mapping: { settings: { mapper: 'bwa-mem3' } },
+        deduplication: { execute: true },
         damage_rescaling: { execute: true },
         filter_unmapped_reads: { execute: false, settings: { action: 'keep' } },
-        analysis: { execute: true, settings: { damage_analysis: true, create_plots: true, individual_multiqc: true, species_multiqc: true, preseq_complexitiy_curve: true, qualimap: true, samtools_stats: true, snp_divergence_check: false } }
+        bam_filtering: { execute: false, settings: { min_mapq: 0, min_read_length: 0 } },
+        analysis: { execute: true, settings: { damage_analysis: true, coverage_analysis: true, create_plots: true, individual_multiqc: true, species_multiqc: true, preseq_complexitiy_curve: true, qualimap: true, samtools_stats: true, authenticity_summary: true, snp_divergence_check: false } }
       },
       reveal_module: {
         execute: true,
         scg_selector: { execute: true, settings: { num_top_scgs: 20, min_length_scg: 4000, max_length_scg: 8000 } },
-        mapping: { settings: { mapper: 'bwa-mem2' } },
+        mapping: { settings: { mapper: 'bwa-mem3' } },
         analysis: { execute: true, settings: { coverage_analysis: true, snp_analysis: false, indel_analysis: false } },
-        sequence_overview: { settings: { mapping_quality_threshold: 5, minimum_count_snp: 5, minimum_frequency_snp: 0.1, minimum_count_indel: 3, minimum_frequency_indel: 0.01 } },
+        sequence_overview: { settings: { mapping_quality_threshold: 5, minimum_count_snp: 5, minimum_frequency_snp: 0.1, minimum_count_indel: 3, minimum_frequency_indel: 0.01, gc_correction: true } },
         normalization: { settings: { end_distance: 100, exclude_quantile: 25 } },
         visualization: { execute: true, settings: { individual_plots: 'skip', comparison_plots: 'plot', y_axis_log_scale_threshold_individual: 25, y_axis_log_scale_threshold_species: 25, visualization_bin_size: 'target:5000' } }
       },

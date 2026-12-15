@@ -1,80 +1,73 @@
+import heapq
 import os
-import math
 import logging
 
-input  = snakemake.input
-output = snakemake.output
-params = snakemake.params
+# The Snakemake script preamble injects `logger`; fall back to stdlib logging when imported.
+if "logger" not in globals():
+    logger = logging.getLogger(__name__)
 
-logger.info("Starting contig clustering for deduplication...")
 
-# Read contigs
-with open(input.contigs) as f:
-    contigs = [line.strip() for line in f if line.strip()]
+def create_contig_clusters(idxstats_path, cluster_folder, cores=1):
+    """
+    Pack whole contigs into at most `cores` clusters with about the same number of reads.
 
-number_of_contigs = len(contigs)
-cores = params.get("cores", 1)
+    Reads per contig come from `samtools idxstats` (mapped + unmapped; unmapped reads with a
+    mapped mate are listed under their mate's contig). Greedy largest-first: each contig goes
+    into the cluster with the fewest reads so far, so big contigs end up in separate clusters
+    and small ones fill the gaps. Contigs without reads and the '*' line (unplaced reads) are
+    left out. A contig is never split, so the largest contig sets the lower bound for the
+    slowest cluster.
 
-max_contigs_per_cluster = params.get("max_contigs_per_cluster", 500)
-min_contigs_per_cluster = params.get("min_contigs_per_cluster", 1)
+    Writes cluster_1.bed .. cluster_N.bed (name, 0, length; contigs in idxstats order).
+    """
+    logger.info("Starting contig clustering for deduplication...")
 
-logger.info(f"Total contigs: {number_of_contigs}")
-logger.info(f"Available cores: {cores}")
-logger.info(f"Min contigs per cluster: {min_contigs_per_cluster}")
-logger.info(f"Max contigs per cluster: {max_contigs_per_cluster}")
+    contigs = []  # (index, name, length, reads)
+    with open(idxstats_path) as f:
+        for index, line in enumerate(f):
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) < 4 or fields[0] == "*":
+                continue
+            name, length, mapped, unmapped = fields[:4]
+            contigs.append((index, name, int(length), int(mapped) + int(unmapped)))
 
-# Create output directory
-logger.info(f"Creating output directory: {output.cluster_folder}")
-os.makedirs(output.cluster_folder, exist_ok=True)
+    if not contigs:
+        raise ValueError(f"No contigs in {idxstats_path}, is the BAM header empty?")
 
-# ----------------------------
-# Determine number of clusters
-# ----------------------------
-
-# Maximum clusters allowed by minimum contigs constraint
-max_clusters_by_min = max(1, number_of_contigs // min_contigs_per_cluster)
-
-# Minimum clusters required by maximum contigs constraint
-min_clusters_by_max = math.ceil(number_of_contigs / max_contigs_per_cluster)
-
-# Target clusters: use cores, but respect constraints
-num_clusters = min(cores, max_clusters_by_min)
-num_clusters = max(num_clusters, min_clusters_by_max)
-num_clusters = min(num_clusters, number_of_contigs)  # safety
-
-# Compute balanced cluster size
-contigs_per_cluster = math.ceil(number_of_contigs / num_clusters)
-
-logger.info(
-    f"Clustering contigs into {num_clusters} clusters "
-    f"(~{contigs_per_cluster} contigs per cluster)"
-)
-
-# ----------------------------
-# Write cluster BED files
-# ----------------------------
-
-for i in range(num_clusters):
-    start = i * contigs_per_cluster
-    end = min((i + 1) * contigs_per_cluster, number_of_contigs)
-
-    if start >= end:
-        break
-
-    group_contigs = contigs[start:end]
-
-    # 1-based contig indexing in filename
-    group_file = os.path.join(
-        output.cluster_folder,
-        f"cluster_{start + 1}_{end}.bed"
-    )
-
+    with_reads = [c for c in contigs if c[3] > 0]
     logger.info(
-        f"Writing contig cluster file: {group_file} "
-        f"with contigs {start + 1} to {end}"
+        f"Contigs: {len(contigs)}, with reads: {len(with_reads)}, cores: {cores}"
     )
 
-    with open(group_file, "w") as out:
-        out.write("\n".join(group_contigs) + "\n")
+    if with_reads:
+        num_clusters = min(cores, len(with_reads))
+        clusters = [[] for _ in range(num_clusters)]
+        heap = [(0, i) for i in range(num_clusters)]  # (reads so far, cluster)
+        # ties broken by idxstats order and cluster number, so every run gives the same result
+        for contig in sorted(with_reads, key=lambda c: (-c[3], c[0])):
+            reads, i = heapq.heappop(heap)
+            clusters[i].append(contig)
+            heapq.heappush(heap, (reads + contig[3], i))
+    else:
+        # no reads at all: one cluster with every contig, so dedup still runs once
+        clusters = [contigs]
 
-logger.info("Contig clustering completed successfully.")
+    os.makedirs(cluster_folder, exist_ok=True)
+    for i, cluster in enumerate(clusters, start=1):
+        group_file = os.path.join(cluster_folder, f"cluster_{i}.bed")
+        reads = sum(c[3] for c in cluster)
+        logger.info(f"Writing {group_file}: {len(cluster)} contigs, {reads} reads")
+        with open(group_file, "w") as out:
+            out.writelines(
+                f"{name}\t0\t{length}\n" for _, name, length, _ in sorted(cluster)
+            )
+
+    logger.info("Contig clustering completed successfully.")
+
+
+if __name__ == "__main__":
+    create_contig_clusters(
+        snakemake.input.idxstats,
+        snakemake.output.cluster_folder,
+        cores=snakemake.params.get("cores", 1),
+    )

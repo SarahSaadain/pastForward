@@ -1,0 +1,13 @@
+# The env pastForward itself runs in: Snakemake and the Python packages the ./pastForward command
+# and the Snakefile import. Tool envs (fastp, bwa, ECMSD, ...) are built by Snakemake from
+# workflow/envs/. `./pastForward install` creates the same env, named `pastforward`.
+# Keep the snakemake pin in sync with MIN_SNAKEMAKE in workflow/scripts/cli/install.py.
+name: pastforward
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - snakemake>=9.26.1
+  - jsonschema
+  - pyyaml

@@ -2,181 +2,238 @@
 
 All notable changes to this project will be documented in this file.
 
-
 ## [Unreleased]
+
+### New Features
+
+- **New mappers**: `mapper` also takes `bwa-mem3`, `bwa-mem`, `minibwa`, `bowtie` and `bowtie2`, for the reference mapping, the SCG selector and the feature-library mapping. bwa-mem3 is a faster successor of bwa-mem2 with the same alignments (`--compat=bwa-mem2` in `mapper_extra_params` gives exact legacy output). minibwa is the successor of bwa-mem for short reads, about twice as fast as bwa-mem2, with different alignments. bwa-mem shares the bwa-aln index. bowtie suits reads under about 50 bp, bowtie2 longer ones. The FAQ, `docs/process_overview.md` and the config designer suggest a mapper by read length.
+- **Authenticity table**: `{reference}_authenticity.tsv` in `analytics/species_level/{species}/authenticity/` has one row per individual with endogenous %, duplicate rate, read length, terminal damage, depth, breadth and MAPQ, plus a verdict (`ok`, `check` or `no_data`). Thresholds are `analysis.settings.authenticity_*`. Turn it off with `authenticity_summary: false`. Nothing reruns.
+- **REVEAL GC correction, on by default**: `reveal_module.sequence_overview.settings.gc_correction` (default `true`) fits a GC model per sample on the reads of all BUSCO SCG candidates (new rule `fit_gc_model`) and applies it in `bam2so`. It needs the SCG selector. Individuals without a usable model run uncorrected, with a warning. Copy numbers of existing projects change, and on a finished project with the selector the SCG ranking and every REVEAL mapping rerun (see FAQ). Set `gc_correction: false` to keep the old results.
+- **Copy-number accuracy in REVEAL plots**: the plots draw each copy number with its 95 % interval as a band and label the sample's SCG depth. The stats tables gain `cn_lo`, `cn_hi`, `scg_depth` and `depth_class`, and `normalize` writes `{individual}_coverage.normalized.report.tsv`. Existing projects rerun normalization, stats and plots.
+- **ECMSD call status in MultiQC**: a new table "ECMSD Call Status" shows, per sample and taxon, the status ECMSD 1.4.0 gives each call (`confident`, `ambiguous`, `poor_fit`, `low_evidence`, `mixed`) and the call's share of all reads, e.g. `confident (0.0012 % of 1,000,000 reads)`. Only `confident` taxa are species calls. Finished samples are not rescreened, and samples screened with older ECMSD show `-`. In an existing project, add `--forcerun create_multiqc_species_individual_config create_multiqc_species_config create_multiqc_bam_individual_config create_multiqc_reference_config` once to get the new section.
+- **SCG selector spike penalty**: the SCG ranking penalises genes with depth spikes (`score_spike`, from the share of 250 bp windows above `3 × baseline + 5`, REVEAL's multi-copy rule) and uses a window median for baselines. A finished project reruns the SCG ranking and everything after it.
+- **Report info in every MultiQC report**: "Tool versions" lists the pastForward, ECMSD and REVEAL versions and the ECMSD database release. "Where to find the raw results" lists the result folder of every step that is switched on. Existing projects rebuild their MultiQC reports once.
+- **Read processing settings**: `quality_filtering.settings.trim_low_quality` trims low-quality read ends, like AdapterRemoval `--trimqualities` (default `false`). `adapter_removal.settings.merge_min_overlap` sets the overlap fastp needs to merge a pair (default 10, fastp's own is 30), so more short-insert pairs merge. Existing projects rerun adapter removal and everything after it once. Set `30` for the old behaviour.
+- **BAM filtering**: `reference_module.bam_filtering` (default off) keeps only reads with at least `min_mapq` and `min_read_length` in `_final.bam`. QC statistics still use the unfiltered BAM.
+- **mapDamage settings**: `rescale_seqlength`, `rescale_length_5p` and `rescale_length_3p` under `damage_rescaling.settings`. `downsample` (default `0`, all reads) fits the damage model on part of the reads. Rescaling still covers every read.
+- **Keep intermediate files**: `keep_bam: true` under `mapping`, `deduplication` or `damage_rescaling`, and `keep_reads: true` under `adapter_removal` or `quality_filtering`, keep that output in `results/`. Steps switched on later then no longer remap or rebuild reads. Default `false`.
+- **Compressed mapping indexes**: bwa-mem2, bwa-aln and minimap2 indexes are kept as `.gz` (about half the size) and unpacked only when a run maps. Nothing is remapped.
+- **Read composition tables**: `{species}_read_composition_by_sample.csv` and `_by_individual.csv` in `results/read_module/statistics/` split adapter-removed reads into merged, unmerged and unpaired. Nothing reruns.
+- **Coverage analysis switch**: `reference_module.analysis.settings.coverage_analysis: false` skips the `samtools depth` step. The authenticity table then takes depth and breadth from Qualimap. Default `true`.
+- **Config validation**: `config.yaml` is checked against `workflow/schemas/config.schema.yaml` before a run starts. Unknown keys, wrong types and invalid values stop the run, all listed at once with "did you mean" hints. Before, a misspelled key was silently ignored. `execute` on `mapping`, `sequence_overview` or `normalization` is now an error, since those steps always run.
+- **CLI**: `./pastForward install` sets up conda, a Snakemake env and every tool env the config needs. `./pastForward` remembers the env with snakemake, so `conda activate` is no longer needed. `doctor` checks the Snakemake version, free disk, database paths and the container image. `status` shows conda env installs. `tools link-reference` and `link-feature-library` symlink FASTA files into the species folders. Some commands print a short joke in a terminal (`PASTFORWARD_QUIET=1` hides them).
+- **Container image**: `pipeline.global.container_image` takes a `.sif` built with `workflow/scripts/container/build_image.sh` and runs with `--sdm conda apptainer`. The new root `environment.yaml` holds Snakemake and the packages the CLI needs.
+- **Test data**: `.test/` is a 4.7 MB synthetic project with known answers that runs offline in about 10 minutes on 4 cores. `tests/integration/real_data_project/download_full_test.sh` builds a real one from two 1800s museum specimens (Shpak et al. 2023). See the README's Test data section.
+
+### Changed
+
+- **ECMSD >= 1.4.0 and REVEAL >= 1.2.0 required**: the bioconda envs (`version_source: conda`) pin `ecmsd>=1.4.0,<2` and `reveal-tools>=1.2.0,<2`. REVEAL 1.2.0 uses a window median for copy numbers and the SCG factor, so copy numbers change, mostly at low depth. It refuses samples below 0.5x SCG depth ("Sample rejected").
+- **`skip_low_coverage_individuals` default `true`** (was `false`). A sample below 0.5x SCG depth, or with no SCG reads, is excluded from REVEAL normalization and listed in `{species}_{feature_library}_excluded_individuals.tsv`, instead of failing its step and the species comparison. Set `false` for the old behaviour.
+- **DeDup heap default 2000 MB** (was 20000), with up to two retries that double it. In a test, peak memory fell from 10.8 GB to 1.2 GB with identical output. Finished deduplication does not rerun.
+- **Faster mapDamage**: counting and rescaling run in parallel per deduplication cluster (rescale 2 to 4 times faster), with the same reads as one full rescale. With rescaling on, the merged deduplicated BAM is only built when `deduplication.settings.keep_bam` is on. Finished projects do not rerun.
+- **Balanced deduplication clusters**: contigs are grouped per individual by read count, so one cluster no longer holds most reads. Same output. `min_contigs_per_cluster` and `max_contigs_per_cluster` are ignored with a warning.
+- **Mapping threads follow `--cores`**: cores are split across mapping jobs (aiming at 16 threads for the bwa-mem family, 8 for the others) instead of a fixed 10 or 15. Nothing remaps.
+- **Coverage analysis streams `samtools depth`**: no temporary per-base file (7.9 GB for a 368 Mb genome), up to 10 times faster, identical output.
+- **Per-rule memory requests in the shipped profile**: 56 rules get `mem_mb` measured from real runs, the rest keep 8000 MB. Check the large mapping requests (up to 128 GB) before a cluster run.
+- **Hard links instead of copies** for the final BAM, the rescaled BAM and the final reads, when on the same filesystem.
+- **Faster read discovery**: a dry run with 300 samples dropped from 48 s to 33 s.
+
+### Bug Fixes
+
+- **Reads placed directly in the species folder were deleted** (since v2.2.0). They are now moved into `input/read_module/` on every run, and a name clash stops the run.
+- **An R2 file without a matching R1 stops the run**. Before, the R1 ran as single-end and the R2 was dropped without a word.
+- **Species and individual MultiQC reports with several references**: the results of one reference overwrote the others (General Statistics could show the *Wolbachia* coverage as the host's). With more than one reference, sample names now keep the reference. In an existing project, add `--forcerun create_multiqc_species_config create_multiqc_species_individual_config` once.
+- **Endogenous reads had several definitions**: all outputs now count mapped reads before deduplication, out of the filtered reads that went into mapping, so they never exceed 100 %. Projects with deduplication on rerun the endogenous CSV and plot once.
+- **Defaults now match the docs**: quality filtering `min_length` is 30 (was 15, existing outputs do not rerun), and `filter_unmapped_reads` is `keep` (was `remove`).
+- **MultiQC reports lacked mapping stats under the default config**, and the per-individual BAM report lacked breadth of coverage.
+- **Coverage summary**: the MultiQC "Coverage Overview" depth is weighted by scaffold length (it was too low), the column `avgerage_depth` is now `average_depth`, and numeric or `NA` scaffold names are kept. Delete old coverage CSVs to refresh them.
+- **Mapper flags**: an empty `mapper_extra_params` falls back to the mapper defaults (it broke minimap2 and switched off the bwa-aln defaults), and SCG mapping borrows `reveal_module.mapping` flags only when both use the same mapper.
+- **Clashing FASTA names stop the run**: `genome.fa` next to `genome.fna`, or several SCG files, used to be silently reduced to one.
+- **`skip_low_coverage_individuals` hid real REVEAL errors**. Only low-coverage samples are skipped now.
+- **ECMSD database was rebuilt inside every screening job**. One setup job builds it.
+- **fastp adapter flags**: setting only `r1` passed an empty `r2` adapter, and an empty `adapters_sequences:` crashed.
+- **DeDup**: the installer checks the jar against a stored sha256 instead of calling the GitHub API (rate limits on shared IPs), the merged JSON keeps the real DeDup version, and the deduplicated BAM sort log no longer overwrites the mapping one. The DeDup env rebuilds once.
+- **Centrifuge taxon counts** had a bogus `1 taxID` line.
+- **Cross-project lock**: two runs could take it at once, and `snakemake --lint` and `doctor --rebuild-envs` left `.pastforward.lock` behind. It is now created atomically and only for real runs.
+- **CLI**: `abort -f` could kill an unrelated program with a reused PID, `doctor --rebuild-envs` deleted envs in use by a run, `--cores=N`, `-c8`, `-j8` and `-jall` were not recognised, and Ctrl-C printed a traceback.
+- **MultiQC logo missing** with `snakemake --directory`.
+
+### CI / Maintenance
+
+- **ruff, snakefmt, Snakemake lint and unit tests** run in CI and in a `.pre-commit-config.yaml` hook. The unit tests were not found before (0 ran).
+- **Integration scripts** in `tests/integration/` run the synthetic project, dry-run module subsets and compare outputs with a git ref. See `tests/README.md`.
+- **Cleanup**: shared `common.smk` helpers replace about 60 copied config lookups, mapper rules live in one file per mapper, and unused rules and scripts are removed.
 
 ## [2.2.0] - 2026-10-06
 
 ### New Features
 
-- **`./pastForward tools create-species`**: creates a species' `input/` folders in the project root and prints a `species:` block for `config/config.yaml`. Takes several species at once and leaves existing folders alone. See [README.md](README.md#running-the-pipeline)
-- **`./pastForward tools link-reads`**: `--source <folder> --species <species>` (or `-d`/`-s`) symlinks every `*.fastq.gz`/`*.fq.gz` file in the source folder into `<species>/input/read_module/`, so reads can stay where they are. Existing names are never overwritten, and names the pipeline cannot use are listed in a warning. See [README.md](README.md#running-the-pipeline)
-- **`./pastForward touch`**: wraps `snakemake --touch` to mark existing outputs as up to date, for example after copying results from another machine. Only timestamps change. See [README.md](README.md#running-the-pipeline)
-- **`./pastForward benchmark`**: every rule now writes a `*.benchmark.jsonl` file next to its log. `./pastForward benchmark` sums these up per rule (wall time, peak memory, core-hours), and `--emit-profile` prints a `set-resources:` block for HPC runs. On macOS only wall time is recorded. See [docs/snakemake.md](docs/snakemake.md#benchmarking-a-run)
-- **Default workflow profile**: `workflow/profiles/default/profile.yaml` gives every rule a default request of 8 GB memory and 4 hours wall time, and sets `--keep-going` and `--rerun-trigger mtime`. Snakemake picks it up without a flag. Cluster jobs no longer fall back to the partition's defaults. See [docs/snakemake.md](docs/snakemake.md#resource-defaults)
-- **SNP divergence check**: `pipeline.reference_module.analysis.settings.snp_divergence_check` flags individuals whose divergence from the reference is an outlier within their cohort. This can point to a wrong reference, cross-species contamination, or a mislabeled individual. Warning only. Methods: `samtools_stats` (default, no extra runtime), `bcftools` (adds heterozygous-call rate), or `both`. Default `false`. See [config/parameters.md](config/parameters.md)
-- **`pipeline.reveal_module.normalization.settings.skip_low_coverage_individuals`**: excludes individuals with too little SCG coverage for REVEAL normalization instead of failing the whole species. Excluded individuals are listed in `{species}_{feature_library}_excluded_individuals.tsv`. Default `false`. See [config/parameters.md](config/parameters.md)
+- **`./pastForward tools create-species`**: creates a species' `input/` folders and prints a `species:` block for `config/config.yaml`. Takes several species at once and leaves existing folders alone
+- **`./pastForward tools link-reads`**: `--source <folder> --species <species>` (or `-d`/`-s`) symlinks every `*.fastq.gz`/`*.fq.gz` file into `<species>/input/read_module/`. Existing names are never overwritten, and unusable names are listed in a warning
+- **`./pastForward touch`**: wraps `snakemake --touch` to mark existing outputs as up to date, e.g. after copying results from another machine
+- **`./pastForward benchmark`**: every rule writes a `*.benchmark.jsonl` file next to its log. The command sums them per rule (wall time, peak memory, core-hours), and `--emit-profile` prints a `set-resources:` block for HPC runs. macOS records wall time only. See [docs/snakemake.md](docs/snakemake.md#benchmarking-a-run)
+- **Default workflow profile**: `workflow/profiles/default/profile.yaml` requests 8 GB memory and 4 hours per rule by default, and sets `--keep-going` and `--rerun-trigger mtime`. Cluster jobs no longer fall back to the partition's defaults. See [docs/snakemake.md](docs/snakemake.md#resource-defaults)
+- **SNP divergence check**: `pipeline.reference_module.analysis.settings.snp_divergence_check` flags individuals whose divergence from the reference is an outlier in their cohort, which can mean a wrong reference, contamination or a mislabeled individual. Warning only. Methods: `samtools_stats` (default, no extra runtime), `bcftools` (adds heterozygous-call rate) or `both`. Default `false`. See [config/parameters.md](config/parameters.md)
+- **`pipeline.reveal_module.normalization.settings.skip_low_coverage_individuals`**: excludes individuals with too little SCG coverage for normalization instead of failing the species. They are listed in `{species}_{feature_library}_excluded_individuals.tsv`. Default `false`
 - **Short flags**: `status -w`, `abort -f`, `print-log -l` and `print-log -t [N]`
-- **`./pastForward check` and `preview` take `--configfile`**, merged on top of `config/config.yaml` the same way Snakemake does it for `run`
-- **`./pastForward unlock` handles `.pastforward.lock`**: it lists the cross-project locks in the config's `processed_dir`/`results_dir` targets, and `--cross-project` removes them. A lock whose run is still alive on this host is never removed. See [docs/FAQ.md](docs/FAQ.md)
-- **`./pastForward <command> --help`** (or `-h`) shows the help for that one command. A mistyped command now suggests the closest one
-- **`config/max_config_modern_sample.yaml`**: example config for modern DNA. All steps run as in `max_config_sample.yaml`, except deduplication, damage rescaling and damage analysis, which are off
+- **`check` and `preview` take `--configfile`**, merged on top of `config/config.yaml` as Snakemake does for `run`
+- **`./pastForward unlock` handles `.pastforward.lock`**: it lists the cross-project locks in `processed_dir`/`results_dir`, and `--cross-project` removes them. A lock whose run is alive on this host is never removed
+- **`./pastForward <command> --help`** (or `-h`) shows help for that command. A mistyped command suggests the closest one
+- **`config/max_config_modern_sample.yaml`**: example config for modern DNA, like `max_config_sample.yaml` but with deduplication, damage rescaling and damage analysis off
 
 ### Changed
 
-- **Sample names keep everything in the read filename except `R1`/`R2`**: text after the read number (e.g. `_set1_lane6`) used to be dropped, so several lanes of one library collapsed into one sample and the run stopped with `has more than one R1 candidate`. Each lane is now its own sample and is still merged per individual. Note: on existing projects with text after the read number, per-sample files get new names, so mapping and later steps rerun. See [config/README.md](config/README.md#naming-your-read-files)
-- **`./pastForward status` shows how a run ended**: a new `Status:` line (`Running`, `Completed`, `Aborted`, `Failed`, `Interrupted`, ...) replaces the red `PID: ... (not running)` that made clean finishes look like errors. The progress bar is colored by state
-- **`./pastForward --help` groups commands by task**. Command names and flags are unchanged
-- **REVEAL is installed from bioconda**: `version_source: "conda"` (the default) now installs `reveal-tools=1.*` from [bioconda](https://github.com/bioconda/bioconda-recipes/pull/67451) instead of the newest GitHub release
-- **`--software-deployment-method conda` replaces `--use-conda`** in the CLI and docs, since Snakemake 8 deprecated `--use-conda`. The old flag still works. The CLI no longer overrides a deployment flag you pass yourself (e.g. `--sdm apptainer`)
+- **Sample names keep everything in the read filename except `R1`/`R2`**: text after the read number (e.g. `_set1_lane6`) used to be dropped, so several lanes collapsed into one sample and the run stopped with `has more than one R1 candidate`. Each lane is now its own sample and is still merged per individual. On existing projects with such names, per-sample files get new names, so mapping and later steps rerun. See [config/README.md](config/README.md#naming-your-read-files)
+- **`./pastForward status` shows how a run ended**: a `Status:` line (`Running`, `Completed`, `Aborted`, `Failed`, `Interrupted`, ...) replaces the red `PID: ... (not running)`. The progress bar is colored by state. A finished run shows Snakemake's own `Elapsed time`
+- **`./pastForward --help` groups commands by task**. Names and flags are unchanged
+- **REVEAL is installed from bioconda**: `version_source: "conda"` (the default) installs `reveal-tools=1.*` instead of the newest GitHub release
+- **`--software-deployment-method conda` replaces `--use-conda`** in the CLI and docs. The old flag still works. The CLI no longer overrides a deployment flag you pass yourself
 - **Read counting is about 4x faster**, using ISA-L instead of Python's `gzip`
-- **Snakemake 9.26.1 or newer is required** (was 9.9.0). Older versions have bugs that hit this pipeline. They can rerun jobs whose outputs are up to date (fixed in 9.11, 9.22 and 9.26). From 9.16.3 to 9.19 they read the profile's `runtime` as seconds instead of minutes. Before 9.24 they leak benchmark threads, which crashed long runs with "Too many open files". Update with `conda update -n snakemake snakemake`
-- **`./pastForward status` shows Snakemake's own run time** for a finished run, from the `Elapsed time` line Snakemake logs on exit. A killed run still falls back to the log file's last write
+- **Snakemake 9.26.1 or newer is required** (was 9.9.0). Older versions can rerun up-to-date jobs (fixed in 9.11, 9.22 and 9.26), read the profile's `runtime` as seconds instead of minutes (9.16.3 to 9.19), and leak benchmark threads that crashed long runs with "Too many open files" (before 9.24). Update with `conda update -n snakemake snakemake`
 
 ### Bug Fixes
 
-- **`./pastForward run --configfile <file>` failed without `config/config.yaml`**, even though Snakemake does not need it then. Same for `dryrun` and `touch`. A missing `--configfile` file is now reported before Snakemake starts
-- **`./pastForward print-log` could show the wrong log**: a `dryrun` started during a run was newer, so it was shown instead of the run. While a tracked run is going, its log is shown
-- **`./pastForward unlock` left a `.pastforward.lock` behind** when the config sets `processed_dir` or `results_dir`. Same host runs took it over, but it looked like a stuck lock
-- **`./pastForward status --watch` flickered**: each refresh cleared the screen before drawing. It now draws over the previous frame
-
-- **Workflow failed to parse without `config/config.yaml`**: a fresh clone has no config, so `snakemake --lint` and the [Snakemake workflow catalog](https://snakemake.github.io/snakemake-workflow-catalog) reported the workflow as broken. A missing config is now reported with a clear message when you run it
-- **`./pastForward dryrun` did not match `./pastForward run`**: it left out `--rerun-trigger mtime` and could show an almost full rerun that `run` would never do
-- **`./pastForward status` called a tracked dry run force-killed**: `run -n` is now labeled as a dry run
-- **`./pastForward check` could hide read files with unusable names**: it now always prints a `WARNING: reads not used` line with the reason for each file
-- **`./pastForward doctor --rebuild-envs` crashed on environments shared by several rules** with `FileNotFoundError`
+- **`run --configfile <file>` failed without `config/config.yaml`**, as did `dryrun` and `touch`. A missing `--configfile` file is now reported before Snakemake starts
+- **`print-log` could show the wrong log**: a `dryrun` started during a run was shown instead. While a tracked run is going, its log is shown
+- **`unlock` left a `.pastforward.lock` behind** when the config sets `processed_dir` or `results_dir`
+- **`status --watch` flickered**: it now draws over the previous frame
+- **Workflow failed to parse without `config/config.yaml`**, so `snakemake --lint` and the [workflow catalog](https://snakemake.github.io/snakemake-workflow-catalog) reported it as broken. A missing config is now reported with a clear message at run time
+- **`dryrun` did not match `run`**: it left out `--rerun-trigger mtime` and could show a near-full rerun that `run` would never do
+- **`status` called a tracked dry run force-killed**: `run -n` is now labeled as a dry run
+- **`check` could hide read files with unusable names**: it now always prints a `WARNING: reads not used` line with the reason per file
+- **`doctor --rebuild-envs` crashed on environments shared by several rules** with `FileNotFoundError`
 - **BUSCO SCG library step broke on Snakemake >= 9.17.0** with `ImportError: cannot import name 'snakemake' from 'snakemake.script'` ([#11](https://github.com/SarahSaadain/pastForward/issues/11))
 - **`dedup_deduplicate_bam_cluster` lost its log on a crash**: the log was inside an output folder that Snakemake deletes on failure
-- **REVEAL conda environments could fail with `libicui18n.so.58: cannot open shared object file`**: the `defaults` channel is removed from the REVEAL env files. Rebuild old envs with `./pastForward doctor --rebuild-envs reveal`
+- **REVEAL conda envs could fail with `libicui18n.so.58: cannot open shared object file`**: the `defaults` channel is removed from the env files. Rebuild old envs with `./pastForward doctor --rebuild-envs reveal`
 
 ### Docs
 
-- **FAQ**: new sections on reprocessing cascades, why REVEAL processing does not deduplicate, benchmark files, workflow profiles, and SNP divergence status values
+- **FAQ**: new sections on reprocessing cascades, why REVEAL processing does not deduplicate, benchmark files, workflow profiles and SNP divergence status values
 
 ### CI / Maintenance
 
-- `workflow/rules/initialize.smk` formatted so the workflow catalog's older snakefmt also accepts it
+- `workflow/rules/initialize.smk` formatted so the workflow catalog's older snakefmt accepts it
 - `workflow/scripts/cli.py` split into a `workflow/scripts/cli/` package
-- Three REVEAL library rules now write their own log file
+- Three REVEAL library rules write their own log file
 
 ## [2.1.0] - 2026-08-20
 
 ### New Features
 
-- **`pastForward` CLI**: a wrapper around `snakemake` at the project root — `run`/`resume` (backgrounded by default), `status`/`abort`/`unlock`, `check`/`preview`, `dryrun`, `doctor` (list/rebuild conda envs), `print-log`, `version`. `run`/`dryrun` write timestamped logs to `logs/`. `check`/`preview` run in-process, so they return in well under a second and need no Snakemake at all (`preview.py` was renamed to `check.py` to match). See [README.md](README.md#running-the-pipeline); plain `snakemake` usage moved to [docs/snakemake.md](docs/snakemake.md)
-- **Configurable ECMSD/REVEAL version source**: `tools.ecmsd.settings.version_source` and `pipeline.reveal_module.settings.version_source` (both default `conda`) can side-load either tool straight from GitHub — `latest_release`, or an experimental `dev` — instead of its conda build. Each value has its own conda env, so switching it rebuilds automatically. For ECMSD, `conda` is the bioconda package `ecmsd=1.*`. REVEAL is not on bioconda yet, so `conda` has no package to install and `workflow/envs/reveal.post-deploy.sh` stands in for it by side-loading REVEAL's newest tagged release: the REVEAL default is therefore unpinned until `reveal-tools` is published — a single run stays consistent, but an environment rebuilt later can pick up a newer REVEAL. See [config/parameters.md](config/parameters.md) and [docs/FAQ.md](docs/FAQ.md)
+- **`pastForward` CLI**: a wrapper around `snakemake` at the project root. Commands: `run`/`resume` (backgrounded by default), `status`/`abort`/`unlock`, `check`/`preview`, `dryrun`, `doctor` (list/rebuild conda envs), `print-log` and `version`. `run`/`dryrun` write timestamped logs to `logs/`. `check`/`preview` run in-process in under a second without Snakemake. `preview.py` was renamed to `check.py`. See [README.md](README.md#running-the-pipeline). Plain `snakemake` usage moved to [docs/snakemake.md](docs/snakemake.md)
+- **Configurable ECMSD/REVEAL version source**: `tools.ecmsd.settings.version_source` and `pipeline.reveal_module.settings.version_source` (default `conda`) can install either tool from GitHub as `latest_release` or an experimental `dev`. Each value has its own conda env, so switching rebuilds automatically. For ECMSD, `conda` is the bioconda package `ecmsd=1.*`. REVEAL was not on bioconda yet, so `conda` side-loaded its newest tagged release through `workflow/envs/reveal.post-deploy.sh`, and an env rebuilt later could pick up a newer REVEAL. See [config/parameters.md](config/parameters.md)
 
 ### Bug Fixes
 
-- **Read-number marker in raw read filenames**: a bare `1`/`2` mid-filename (e.g. `IND001_B_1_box-1-22_R1_001.fastq.gz`) could beat the explicit `R1`/`R2` token and cut the sample ID at the wrong underscore, silently merging two specimens into one sample. `R1`/`R2` now always wins, and `get_raw_reads_for_sample()` raises instead of silently picking one of several matching files
-- **Read-number marker still confusable when only the other read's file carried the explicit token**: the fix above only preferred `R1`/`R2` over a bare digit when the *same* filename had that token. A file with only `_R2` (no `_R1` of its own) could still have a bare replicate/box number — e.g. the `_1_` in `..._1_box-3-227_R2.fastq.gz` — mistaken for a bare R1 marker, and its counterpart's `_2_` for a bare R2 marker, silently colliding two different replicates into one phantom sample. The R-form preference is now filename-wide: any explicit `R1`/`R2` token anywhere in the name disables the bare-digit fallback entirely, for both read numbers
-- **ECMSD `cov_threshold` default**: the rule fell back to `50` when the key was omitted, while [config/parameters.md](config/parameters.md), the samples, and the config designer all documented `25`. The rule now uses `25` as intended
-- **ECMSD samples with no hits**: newer ECMSD writes an empty result table instead of failing when a sample has no hits, and the pipeline now handles that case — the sample is kept as a `none_detected` placeholder row so MultiQC's relative-stacked bargraph still renders, and the per-sample `_ReadLengths.png`/`_Proportions.png` plots ECMSD skips for an empty result are no longer declared rule outputs
-- **`pastForward status` false "Interrupted" on a clean finish**: the force-kill check compared the logged progress percentage to the literal string `"100.0"`, but Snakemake only prints a decimal for non-round percentages — a clean 100% finish can log `(100%)` instead of `(100.0%)`, which the string compare rejected. A completed run could therefore be reported as force-killed (SIGKILL/OOM) with a bogus `resume` suggestion. The comparison is now numeric
-- **`check`/`preview` misreported ambiguous read filenames as "none found"**: an unresolvable naming conflict (e.g. two bare `_1` markers, or a `_1`/`_2` conflict left on the R2 side of an otherwise-valid `R1`-named pair) raises `ValueError` from `file_manager.py`, but `check.py`'s per-species summary caught it with a bare `except Exception` and printed `Individuals: (none found)` / `Reads: (reads not found)` — indistinguishable from "no files exist at all" and hiding which file was actually the problem. Both spots now catch `ValueError` first and show the real message, matching the pattern already used for Competition FASTA errors
+- **Read-number marker in raw read filenames**: a bare `1`/`2` in the middle of a filename (e.g. `IND001_B_1_box-1-22_R1_001.fastq.gz`) could win over the explicit `R1`/`R2` token, cutting the sample ID at the wrong underscore and silently merging two specimens. Any explicit `R1`/`R2` token anywhere in the name now turns off the bare-digit fallback for both read numbers, even when only the other read's file has the token. `get_raw_reads_for_sample()` raises an error instead of silently picking one of several matches
+- **ECMSD `cov_threshold` default**: the rule used `50` when the key was omitted, while the docs, sample configs and config designer said `25`. The rule now uses `25`
+- **ECMSD samples with no hits**: newer ECMSD writes an empty result table instead of failing. The sample is kept as a `none_detected` placeholder row so MultiQC's stacked bargraph renders. The per-sample `_ReadLengths.png`/`_Proportions.png` plots are no longer declared outputs, since ECMSD skips them for an empty result
+- **`status` showed a false "Interrupted" on a clean finish**: the force-kill check compared the progress to the string `"100.0"`, but Snakemake can log `(100%)`. A completed run was reported as killed, with a bogus `resume` suggestion. The comparison is now numeric
+- **`check`/`preview` reported ambiguous read filenames as "none found"**: a naming conflict raised `ValueError`, which was swallowed and printed as `Individuals: (none found)`. The real message is now shown
 
 ### Changed
 
-- **`contamination` renamed to `taxonomic_screening`**: config key, workflow folders, output folder, and rule names now say what the step measures. The old config key still works (rewritten at startup with a deprecation warning); the output folder `{species}/results/read_module/contamination/` has no fallback, so rename it in existing projects or let pastForward regenerate it. See [config/parameters.md](config/parameters.md)
-- **No `config/config.yaml` ships with the pipeline any more**: it is now `config/min_config_sample.yaml`, and `config.yaml` is gitignored so your own config survives a `git pull`. Copy a sample, or generate one with `config/config_designer.html`, before the first run. See [config/README.md](config/README.md)
-- **`pipeline.global.skip_existing_files` defaults to `false`** (was `true`), and a warning is logged whenever it is on. Existing outputs were dropped from Snakemake's target list, so changed inputs did not propagate downstream and results could end up inconsistent. See [docs/FAQ.md](docs/FAQ.md)
-- **`visualization.settings.individual_plots` defaults to `skip`** (was `plot`): per-individual REVEAL plots are off unless asked for
-- **Two outputs moved from `processed/` to `results/`**: the auto-determined SCG library `{species}_relevant_scg.fasta` and the `filter_unmapped_reads` FASTQ/FASTA exports are primary outputs, not intermediates. Move the old folders in existing projects or let pastForward regenerate them. SCG-selector logging now also says whether a previous SCG library was reused or a new one determined
-- **MultiQC report wording for ECMSD**: the ECMSD section no longer lists bacteria as an example contaminant — ECMSD screens a mitochondrial database, so bacteria never show up there. It now says so and points at the Centrifuge section
-- **REVEAL conda env files renamed** from `reveal_module.{yaml,post-deploy.sh}` to `reveal.{yaml,post-deploy.sh}`, matching the `ecmsd*` naming
-- **Run log opens with an ASCII pastForward banner**, so the start of a run is easy to find in a long log
+- **`contamination` renamed to `taxonomic_screening`** in the config key, workflow folders, output folder and rule names. The old config key still works and is rewritten at startup with a deprecation warning. The output folder `{species}/results/read_module/contamination/` has no fallback: rename it or let pastForward regenerate it
+- **No `config/config.yaml` ships with the pipeline**: it is now `config/min_config_sample.yaml`, and `config.yaml` is gitignored so your config survives a `git pull`. Copy a sample or generate one with `config/config_designer.html`. See [config/README.md](config/README.md)
+- **`pipeline.global.skip_existing_files` defaults to `false`** (was `true`), and a warning is logged whenever it is on. Existing outputs were dropped from Snakemake's targets, so changed inputs did not propagate and results could be inconsistent. See [docs/FAQ.md](docs/FAQ.md)
+- **`visualization.settings.individual_plots` defaults to `skip`** (was `plot`)
+- **Two outputs moved from `processed/` to `results/`**: the auto-determined SCG library `{species}/..._relevant_scg.fasta` and the `filter_unmapped_reads` FASTQ/FASTA exports. Move the old folders or let pastForward regenerate them. SCG-selector logging now says whether a previous SCG library was reused
+- **MultiQC ECMSD section no longer lists bacteria as an example contaminant**: ECMSD screens a mitochondrial database, so the section now points to Centrifuge for bacteria
+- **REVEAL conda env files renamed** from `reveal_module.{yaml,post-deploy.sh}` to `reveal.{yaml,post-deploy.sh}`
+- **Run log opens with an ASCII pastForward banner**
 
 ### Docs
 
-- **Update guide**: [docs/update.md](docs/update.md) describes how to move an existing project folder to a newer pastForward version, both for a git clone and for a downloaded zip, plus what to check afterwards. Covers the manual migration needed when coming from a 1.x version (renamed config keys, `raw/` to `input/`, moved result folders) and the `config/config.yaml` handover for updates from before 2.1.0, where that file was still tracked by git. Linked from [README.md](README.md#quick-start) and [config/README.md](config/README.md#step-3-get-pastforward)
-- **README overhaul**: "Running the Pipeline" leads with the CLI; direct-`snakemake` usage, flags, backgrounding, and HPC/cluster notes moved to [docs/snakemake.md](docs/snakemake.md)
-- **Sample defaults corrected**: `config/max_config_sample.yaml` and `config/config_designer.html` listed `tools.centrifuge.settings.include_human_taxid: true`, while the rule and [config/parameters.md](config/parameters.md) default it to `false`
-- **Adapter sequence FAQ corrected**: [docs/FAQ.md](docs/FAQ.md) claimed custom adapters are supplied as a path to a FASTA file. `pipeline.read_module.adapter_removal.settings.adapters_sequences.{r1,r2}` is passed to fastp as `--adapter_sequence`/`--adapter_sequence_r2`, so the value is the sequence itself
-- **MultiQC report paths corrected**: [README.md](README.md) pointed at `{species}/results/summary_module/...`, but the rules write to `{species}/results/summary/...`
-- **Duplicate paragraph and a broken sentence removed** from [docs/process_overview.md](docs/process_overview.md): the damage-rescaling section repeated its input-BAM selection paragraph, and a bad find/replace had left "ancient and historical DNA and historical DNA is characterised by"
+- **Update guide**: [docs/update.md](docs/update.md) explains how to move a project to a newer version, for a git clone and a zip download. It covers manual migration from 1.x and the `config/config.yaml` handover for updates from before 2.1.0
+- **README overhaul**: "Running the Pipeline" starts with the CLI. Direct `snakemake` usage and HPC notes moved to [docs/snakemake.md](docs/snakemake.md)
+- **Sample defaults corrected**: `max_config_sample.yaml` and `config_designer.html` listed `tools.centrifuge.settings.include_human_taxid: true`, while the rule and docs default it to `false`
+- **Adapter sequence FAQ corrected**: `adapters_sequences.{r1,r2}` is the sequence itself, passed to fastp as `--adapter_sequence`/`--adapter_sequence_r2`, not a path to a FASTA file
+- **MultiQC report paths corrected**: the rules write to `{species}/results/summary/...`, not `summary_module/`
+- **Fixed [docs/process_overview.md](docs/process_overview.md)**: removed a duplicated paragraph in the damage-rescaling section and a broken sentence
 
 ### CI / Maintenance
 
-- `tests/dryrun_scenarios.sh` falls back to `gtimeout` on macOS, which doesn't ship GNU `timeout`
-- `file_manager.py` no longer imports `logger` from the stdlib `venv` module and uses `logging.getLogger(__name__)` instead
-- Removed dead code and unused imports; consolidated duplicated FASTA-glob discovery in `file_manager.py` and repeated nested config lookups in the expected-output managers
+- `tests/integration/dryrun_scenarios.sh` falls back to `gtimeout` on macOS
+- `file_manager.py` uses `logging.getLogger(__name__)` instead of importing `logger` from the stdlib `venv` module
+- Removed dead code and unused imports. Merged the duplicated FASTA-glob discovery in `file_manager.py` and repeated config lookups in the expected-output managers
 
 ## [2.0.2] - 2026-08-17
 
-> Hotfix released directly from `main`, for projects using the per-species data-location overrides added in 2.0.1. Both fixes are also in `develop`.
+> Hotfix released from `main` for projects using the per-species data-location overrides added in 2.0.1. Both fixes are also in `develop`.
 
 ### Bug Fixes
 
-- **Reference standardization no longer writes into `input/`**: it used to `os.rename()` the discovered reference in place and let the mapper index rules write into `input/reference_module/`, which could rename away or litter an external, possibly read-only `reference_dir`. It now only symlinks a standardized name into `{species}/processed/reference_module/{reference}/reference/`, and indexing plus every downstream consumer reads from there
-- **Standardization symlinks survive moving the project folder**: the reference, feature-library, and SCG-library symlinks resolved their target with a fully canonicalizing `realpath`, baking the external absolute path into the link. All three now use a lexical relative path, matching what `species_paths.py`'s own symlinks already did
+- **Reference standardization no longer writes into `input/`**: it used to `os.rename()` the discovered reference in place, and the mapper index rules wrote into `input/reference_module/`. This could rename away or litter an external, possibly read-only `reference_dir`. It now only symlinks a standardized name into `{species}/processed/reference_module/{reference}/reference/`, and indexing and later steps read from there
+- **Standardization symlinks survive moving the project folder**: the reference, feature-library and SCG-library symlinks baked the external absolute path into the link. All three now use a lexical relative path
 
 ## [2.0.1] - 2026-08-10
 
 ### New Features
 
-- **Configurable species data locations**: New optional per-species `config.yaml` settings (`species_dir`, `reads_dir`, `reference_dir`, `scg_dir`, `feature_library_dir`, `competition_dir`, `processed_dir`, `results_dir`) let a species' data live outside the project directory instead of the fixed `<species>/{input,processed,results}` layout. pastForward resolves these into symlinks at the conventional locations at startup, so all existing rules/scripts keep working unchanged; when none are set, behavior is identical to before. `processed_dir`/`results_dir` overrides are additionally protected by a new cross-project lock (`.pastforward.lock`, written inside the resolved target) that detects two independent projects resolving to the same output location — separate from, and not cleared by, Snakemake's own `--unlock`. See [config/README.md](config/README.md#storing-species-data-elsewhere) and [docs/FAQ.md](docs/FAQ.md).
+- **Configurable species data locations**: optional per-species settings (`species_dir`, `reads_dir`, `reference_dir`, `scg_dir`, `feature_library_dir`, `competition_dir`, `processed_dir`, `results_dir`) let a species' data live outside the project directory. At startup they become symlinks at the usual locations, so rules and scripts work unchanged. Without them, behavior is the same as before. `processed_dir`/`results_dir` overrides are protected by a cross-project lock (`.pastforward.lock` inside the resolved target), which detects two projects resolving to the same output location. Snakemake's `--unlock` does not clear it. See [config/README.md](config/README.md#storing-species-data-elsewhere) and [docs/FAQ.md](docs/FAQ.md)
 
 ### Bug Fixes
 
-- **SCG/feature-library rule collision**: An SCG FASTA legitimately named `scg.fasta` produced the same processed-output path as the generic feature-library rules, raising `AmbiguousRuleException` while building the DAG; the SCG rules' processed path now has one fewer directory segment so the two patterns can never collide, regardless of what a library file is named
-- **`scg_selector.execute` default**: Expected-output calculation defaulted this setting to `False`, out of sync with discovery, preview logging, and the docs (all default `True`) — a config that correctly omitted the key would silently skip SCG auto-determination and all of `reveal_module`. Now defaults to `True` as documented
-- **DeDup logging**: `dedup_deduplicate_bam_cluster` declared a `log:` file but the shell command never wrote to it; dedup's output is now redirected there
+- **SCG/feature-library rule collision**: an SCG FASTA named `scg.fasta` produced the same processed path as the generic feature-library rules, raising `AmbiguousRuleException`. The SCG rules' path has one fewer directory level now
+- **`scg_selector.execute` default**: the expected-output calculation defaulted to `False`, while everything else defaults to `True`. A config that left out the key silently skipped SCG auto-determination and all of `reveal_module`
+- **DeDup logging**: `dedup_deduplicate_bam_cluster` declared a `log:` file but never wrote to it
 
 ### CI / Maintenance
 
-- `snakemake --lint` backlog fully resolved (zero findings): added missing `log:` directives to 79 rules, missing `conda:` environments to 25 rules, migrated 9 long `run:` blocks into `script:` files, fixed absolute-path false positives, and split mixed rules/functions across 21 files into a new `workflow/rules/common.smk`; a (currently disabled, pending re-enable) `lint.yml` CI workflow was added to keep this clean going forward
-- Applied `snakefmt` formatting across all `.smk` files
-- Added a fast pure-Python regression test suite (`tests/test_file_manager.py`, `tests/test_expected_output_manager.py`, `tests/test_endogenous_reads_stats.py`) covering discovery and DAG-target logic without needing Snakemake or conda
-- New CI workflow stamps a `<base-version>-dev.<timestamp>+<sha>` version on every push to `develop`, so unreleased test runs can be traced to a commit
-- Setup docs (`README.md`, `config/README.md`, `docs/FAQ.md`) rewritten as a step-by-step guide for non-technical users, with REVEAL and ECMSD linked as the tools behind core analyses and REVEAL input file placement (feature library, SCG) documented
+- `snakemake --lint` backlog resolved (zero findings): added `log:` to 79 rules and `conda:` to 25, moved 9 long `run:` blocks into `script:` files, and split mixed rules and functions across 21 files into `workflow/rules/common.smk`. A `lint.yml` workflow keeps it clean (disabled for now)
+- Applied `snakefmt` to all `.smk` files
+- Added a fast pure-Python test suite (`tests/unit/test_file_manager.py`, `tests/unit/test_expected_output_manager.py`, `tests/unit/test_endogenous_reads_stats.py`) for discovery and DAG-target logic
+- New CI workflow stamps a `<base-version>-dev.<timestamp>+<sha>` version on every push to `develop`
+- Setup docs (`README.md`, `config/README.md`, `docs/FAQ.md`) rewritten as a step-by-step guide for non-technical users, with REVEAL and ECMSD linked and the REVEAL input locations (feature library, SCG) documented
 
 ## [2.0.0]
 
-> ⚠️ NOTE: This release restructures the pipeline's configuration and output layout, renames all four pipeline stages for naming consistency, and replaces the vendored `teplotter` scripts with the standalone [REVEAL](https://github.com/SarahSaadain/REVEAL) toolkit. Existing configs and output directories will need to be updated/reorganized to match.
+> NOTE: This release restructures the configuration and output layout, renames all four pipeline stages to one scheme, and replaces the vendored `teplotter` scripts with the standalone [REVEAL](https://github.com/SarahSaadain/REVEAL) toolkit. Existing configs and output directories must be updated.
 
 ### Breaking Changes
 
-- **Module renames**: All four pipeline stages are renamed to a consistent `_module` convention: `dynamics` → `reveal_module`, `raw_reads_processing` → `read_module`, `reference_processing` → `reference_module`, `summary_processing` → `summary_module`. Rule/script directories under `workflow/rules/` and `workflow/scripts/` are renamed accordingly (e.g. `dynamics/` → `reveal_module/`, `raw_read/` → `read_module/`, `reads_to_reference/` → `reference_module/`, `processing_summary/` → `summary_module/`); existing configs must update the corresponding `pipeline.*` keys
-- **REVEAL as external dependency**: The vendored `teplotter` scripts under `workflow/scripts/dynamics/teplotter/` have been removed. Rules now call the `REVEAL` CLI (new `workflow/envs/reveal_module.yaml` conda environment) instead of invoking local copies of `bam2so.py`, `normalize-so.py`, `estimate-so.py`, `so2plotable.py`, and the plotting/stats/compare scripts. REVEAL isn't published on bioconda yet, so `reveal_module.yaml` currently pins REVEAL's own runtime deps and a post-deploy script (`workflow/envs/reveal_module.post-deploy.sh`) side-loads the pinned REVEAL release into that conda environment automatically; once the `reveal-tools` bioconda package exists, that yaml can go back to a plain `reveal-tools` dependency and the post-deploy script can be deleted, with no rule changes required
-- **Config structure**: The former `dynamics.pf_normalization` sub-stage is removed; `reveal_module` settings are now split into `pipeline.reveal_module.visualization.settings` (plot-rendering options), `pipeline.reveal_module.analysis.settings` (`coverage_analysis`, `snp_analysis`, `indel_analysis` toggles), `pipeline.reveal_module.sequence_overview.settings` (bam2so thresholds: `mapping_quality_threshold`, `minimum_count_snp`, `minimum_frequency_snp`, `minimum_count_indel`, `minimum_frequency_indel`), and `pipeline.reveal_module.normalization.settings` (normalize-so thresholds: `end_distance`, `exclude_quantile`)
-- **Config structure**: Quality checking settings (`quality_checking_raw`/`trimmed`/`quality_filtered`/`merged`) consolidated under a single `analysis` key — existing configs using the old flat structure must be updated
-- **Config structure**: MultiQC output paths now require species and individual level directory structure
-- **Config structure**: New `ECMSD` config section, and an updated `MultiQC` section
-- **Config structure**: `pipeline.read_module.contamination_analysis` renamed to `pipeline.read_module.contamination`
-- **Default mapper changed**: Default aligner switched from `bwa-mem` to `bwa-mem2`
-- **Folder structure**: The species input root is now `{species}/input/` (previously `{species}/raw/`); read files now live under `{species}/input/read_module/` (previously `input/reads/`) and reference genomes under `{species}/input/reference_module/` (previously `input/ref/`)
-- **Folder structure**: Output directories now include species and individual level subdirectories throughout; `reference_module` results are namespaced under `{species}/results/reference_module/{reference}/...` (previously `{species}/results/{reference}/...` and `{species}/processed/{reference}/...`), with the final per-individual BAM (`_final.bam`) now written to `{species}/results/reference_module/{reference}/mapped/` (previously `{species}/processed/{reference}/mapped/`)
-- **Folder structure**: Contamination analysis outputs moved to `{species}/results/read_module/contamination/` (previously `{species}/results/contamination_analysis/`)
-- **Config structure**: The Snakemake rule `preseq_c_curve` is now `preseq_complexitiy_curve`, matching the new `pipeline.reference_module.analysis.settings.preseq_complexitiy_curve` toggle (output file names and the underlying `preseq c_curve` command are unchanged)
+- **Module renames**: all four stages end in `_module`: `dynamics` → `reveal_module`, `raw_reads_processing` → `read_module`, `reference_processing` → `reference_module`, `summary_processing` → `summary_module`. Folders under `workflow/rules/` and `workflow/scripts/` are renamed to match (`dynamics/` → `reveal_module/`, `raw_read/` → `read_module/`, `reads_to_reference/` → `reference_module/`, `processing_summary/` → `summary_module/`). Update the matching `pipeline.*` config keys
+- **REVEAL as external dependency**: the vendored `teplotter` scripts are removed. Rules call the `REVEAL` CLI from a new conda env (`workflow/envs/reveal_module.yaml`). REVEAL was not on bioconda yet, so a post-deploy script (`reveal_module.post-deploy.sh`) side-loaded the pinned release. Once `reveal-tools` is on bioconda, the yaml can depend on it directly and the script can go, with no rule changes
+- **Config structure**:
+  - The `dynamics.pf_normalization` sub-stage is removed. `reveal_module` settings are split into `visualization.settings` (plot options), `analysis.settings` (`coverage_analysis`, `snp_analysis`, `indel_analysis`), `sequence_overview.settings` (`mapping_quality_threshold`, `minimum_count_snp`, `minimum_frequency_snp`, `minimum_count_indel`, `minimum_frequency_indel`) and `normalization.settings` (`end_distance`, `exclude_quantile`), all under `pipeline.reveal_module`
+  - Quality checking settings (`quality_checking_raw`/`trimmed`/`quality_filtered`/`merged`) live under one `analysis` key
+  - MultiQC output paths need species and individual level directories
+  - New `ECMSD` section and updated `MultiQC` section
+  - `pipeline.read_module.contamination_analysis` is now `pipeline.read_module.contamination`
+  - Rule `preseq_c_curve` is now `preseq_complexitiy_curve`, matching `pipeline.reference_module.analysis.settings.preseq_complexitiy_curve`. Output file names and the `preseq c_curve` command are unchanged
+- **Default mapper**: `bwa-mem2` instead of `bwa-mem`
+- **Folder structure**:
+  - `{species}/input/` replaces `{species}/raw/`. Reads are in `input/read_module/` (was `input/reads/`) and references in `input/reference_module/` (was `input/ref/`)
+  - Output directories include species and individual level subdirectories. `reference_module` results are under `{species}/results/reference_module/{reference}/...` (was `{species}/results/{reference}/...` and `{species}/processed/{reference}/...`)
+  - The final per-individual BAM (`_final.bam`) is written to `{species}/results/reference_module/{reference}/mapped/` (was `processed/`)
+  - Contamination outputs moved to `{species}/results/read_module/contamination/` (was `{species}/results/contamination_analysis/`)
 
 ### New Features
 
-- **`reveal_module`**: The vendored `teplotter` scripts are replaced by the standalone REVEAL toolkit for TE/genomic-feature dynamics normalization, adding cross-library stats combination, plotting options for individual and comparison outputs, flag files for quick sequence checks, SNP/indel statistics calculation and comparison, mean coverage calculation, additional output columns, and gzip-compressed output. Independent `coverage_analysis` (default: on), `snp_analysis` (default: off), and `indel_analysis` (default: off) settings control which per-individual and species-level outputs are generated
-- **SCG & feature library mapping**: New analysis mapping reads to a combined single-copy-gene (SCG) and feature library reference (via `minimap2`/`bwa-aln`/`bwa-mem2`) for TE and genomic feature abundance comparisons; SCGs can be auto-determined with BUSCO or supplied as a pre-built FASTA; adds per-individual depth normalization and scoring for SCG ranking, minimum mapping quality and contig-count filtering for SCG/feature library reads, and an option to keep the mapped BAM as a permanent output; inputs now support different file extensions
-- **Competitive mapping**: Optional competition FASTA can be combined with the SCG/feature library reference before mapping; reads mapping to competition sequences are filtered out afterwards to reduce false-positive mappings from competing sources (e.g. host genome fragments)
-- **Species configuration**: New `execute` option to conditionally include/exclude a species from processing; new species-level settings for individuals, references, and feature libraries (correctly applied across the read, reference, and reveal modules); preview logging now reports counts of references, individuals, samples, feature libraries, and SCG libraries
-- **DeDup**: Deduplication now uses a modified DeDup fork for improved performance over upstream DeDup; the fork's jar is pinned and side-loaded automatically into the `dedup` conda environment via a post-deploy script the first time that environment is created (behind a `dedup` command matching upstream bioconda's own wrapper convention); minimum contigs-per-cluster is now configurable (default `1`). If this fork's improvements are ever released under the upstream `dedup` bioconda package, the env's dependency can revert to plain `dedup` with no rule changes needed
-- **Config Designer**: New interactive configuration designer to guide pipeline setup, kept in sync with the current module/config structure
-- **Configurable mapper selection**: Pipeline now supports `bwa-aln`, `bwa-mem2`, and `minimap2` for reveal and reference processing via config
-- **MultiQC refactor**: Restructured data preparation and analytics rules; output paths now include species and individual level directories; added optional `c_curve`, `qualimap`, and `samtools stats` analysis stages; streamlined contamination analysis execution logic for species and individual reports
-- **Raw reads analysis settings**: Per-stage quality checking options (raw, trimmed, quality-filtered, merged reads); read count statistics now mandatory output
-- **Raw read naming convention**: read files may now use a bare `1`/`2` instead of `R1`/`R2` as the read-number marker (e.g. `Sample_1.fastq.gz` or `Sample_1_001.fastq.gz`), as long as the digit stands alone as its own underscore-delimited segment
-- **ECMSD settings**: Pinned to ECMSD `1.2.*`; new `cov_threshold` (minimum % of reference covered) and `top_n` (number of top references to plot) settings, alongside mapping quality and taxonomic hierarchy settings; contamination analysis rule now produces a ranked summary output
-- **Unmapped reads handling**: Enhanced post-mapping processing; BAM files now optionally extract or remove unmapped reads; extraction now uses the pre-filter BAM together with `samtools`/`fastx`
-- **Centrifuge**: Output compressed with `pigz` and marked as temporary to reduce disk usage
-- **Preview logging**: now also reports raw read files found in `input/read_module/` that don't match the R1/R2 naming convention, and uncompressed `.fastq` files (the pipeline only processes `.fastq.gz`), both of which were previously silently ignored
-- **Automated version sync**: CI workflow now manages version synchronization automatically
-- **README**: Added minimum configuration requirements section
-- **Initialize**: Now shows identified files on startup
-- **FAQ**: Expanded with adapter removal, pre-processed reads, and DeDup fork guidance
+- **`reveal_module`**: REVEAL replaces the vendored `teplotter` scripts for TE/genomic-feature dynamics normalization. It adds cross-library stats combination, plotting options, flag files for quick sequence checks, SNP/indel statistics and comparison, mean coverage calculation, more output columns and gzip output. `coverage_analysis` (default: on), `snp_analysis` (default: off) and `indel_analysis` (default: off) control which outputs are made
+- **SCG and feature library mapping**: maps reads to a combined single-copy-gene (SCG) and feature library reference (`minimap2`/`bwa-aln`/`bwa-mem2`) to compare TE and genomic feature abundance. SCGs come from BUSCO auto-determination or a pre-built FASTA. Adds per-individual depth normalization, SCG ranking scores, minimum mapping quality and contig-count filters, an option to keep the mapped BAM, and different file extensions for inputs
+- **Competitive mapping**: an optional competition FASTA is combined with the SCG/feature library reference before mapping. Reads mapping to competition sequences are filtered out afterwards, to reduce false positives from competing sources such as host genome fragments
+- **Species configuration**: `execute` includes or excludes a species. New species-level settings for individuals, references and feature libraries apply across the read, reference and reveal modules. Preview logging reports counts of references, individuals, samples, feature libraries and SCG libraries
+- **DeDup**: deduplication uses a modified DeDup fork that performs better than upstream. Its pinned jar is side-loaded into the `dedup` conda env by a post-deploy script and runs behind a `dedup` command. Minimum contigs per cluster is configurable (default `1`). If the changes reach upstream bioconda `dedup`, the env can go back to plain `dedup` with no rule changes
+- **Config Designer**: interactive designer to guide setup, in sync with the current config structure
+- **Configurable mapper**: `bwa-aln`, `bwa-mem2` and `minimap2` for reveal and reference processing
+- **MultiQC refactor**: restructured data preparation and analytics rules, with species and individual level output paths. Optional `c_curve`, `qualimap` and `samtools stats` stages. Simpler contamination analysis logic
+- **Raw reads analysis settings**: quality checking per stage (raw, trimmed, quality-filtered, merged). Read count statistics are mandatory
+- **Raw read naming**: a bare `1`/`2` can replace `R1`/`R2` as the read-number marker (e.g. `Sample_1.fastq.gz`, `Sample_1_001.fastq.gz`) when it is its own underscore-delimited segment
+- **ECMSD settings**: pinned to ECMSD `1.2.*`. New `cov_threshold` (minimum % of reference covered) and `top_n` (references to plot). The contamination rule produces a ranked summary
+- **Unmapped reads handling**: unmapped reads can be extracted from or removed from BAM files after mapping. Extraction uses the pre-filter BAM with `samtools`/`fastx`
+- **Centrifuge**: output is compressed with `pigz` and marked temporary
+- **Preview logging**: reports raw read files in `input/read_module/` that do not match the R1/R2 convention, and uncompressed `.fastq` files (only `.fastq.gz` is processed). Both were silently ignored before
+- **Automated version sync** by a CI workflow
+- **README**: minimum configuration requirements section
+- **Initialize**: shows the files it found on startup
+- **FAQ**: entries on adapter removal, pre-processed reads and the DeDup fork
 
 ### Bug Fixes
 
-- `file_manager`: Improved error messages for read file retrieval
-- Expected raw read outputs now always created even when other pipeline stages are disabled
-- `move_rescaled_bam`: output paths for rescaled BAM and index now use temp files to avoid leftover files
-
----
+- `file_manager`: better error messages for read file retrieval
+- Expected raw read outputs are always created, even when other stages are disabled
+- `move_rescaled_bam`: rescaled BAM and index use temp files to avoid leftovers
 
 ## [1.0.1] - 2026-04-26
 
@@ -186,12 +243,12 @@ All notable changes to this project will be documented in this file.
 
 ### Bug Fixes
 
-- BAM rules: replaced `mv` with `cp` to prevent data loss; guarded header logging in subprocess mode
-- Log paths consolidated to `processed/`; cleaned up f-strings; fixed R scripts
-- Git version retrieval now includes error handling and logs process ID
+- BAM rules: replaced `mv` with `cp` to prevent data loss, and guarded header logging in subprocess mode
+- Log paths consolidated to `processed/`. Cleaned up f-strings and fixed R scripts
+- Git version retrieval has error handling and logs the process ID
 
 ### CI / Maintenance
 
-- Added GitHub Actions workflow for automatic version tagging on main branch
-- Added automated release creation
-- Version now dynamically set from git tag instead of hardcoded string
+- GitHub Actions workflow for automatic version tagging on main
+- Automated release creation
+- Version is set from the git tag instead of a hardcoded string

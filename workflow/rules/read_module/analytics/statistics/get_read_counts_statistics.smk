@@ -1,5 +1,3 @@
-import pandas as pd
-
 ####################################################
 # Snakemake rules
 ####################################################
@@ -27,10 +25,7 @@ rule count_reads_trimmed:
     input:
         source=lambda wc: (
             f"{wc.species}/processed/read_module/reads_trimmed/{wc.sample}_trimmed_final.fastq.gz"
-            if config.get("pipeline", {})
-            .get("read_module", {})
-            .get("adapter_removal", {})
-            .get("execute", True)
+            if _setting("read_module", "adapter_removal", "execute", default=True)
             else f"{wc.species}/processed/read_module/statistics/{wc.sample}_raw.count"
         ),
     output:
@@ -51,10 +46,7 @@ rule count_reads_quality_filtered:
     input:
         source=lambda wc: (
             f"{wc.species}/processed/read_module/reads_quality_filtered/{wc.sample}_quality_filtered_final.fastq.gz"
-            if config.get("pipeline", {})
-            .get("read_module", {})
-            .get("quality_filtering", {})
-            .get("execute", True)
+            if _setting("read_module", "quality_filtering", "execute", default=True)
             else f"{wc.species}/processed/read_module/statistics/{wc.sample}_trimmed.count"
         ),
     output:
@@ -101,22 +93,37 @@ rule combine_counts_per_species:
         "{species}/results/read_module/statistics/{species}_reads_counts.log",
     conda:
         "../../../../envs/python_and_r.yaml"
-    run:
-        data = []
-        pd.concat(
-            [
-                pd.read_csv(
-                    f,
-                    header=None,
-                    names=[
-                        "reads_file",
-                        "individual",
-                        "raw_count",
-                        "adapter_removed_count",
-                        "quality_filtered_count",
-                    ],
-                )
-                for f in input
-            ],
-            ignore_index=True,
-        ).to_csv(output.counts, index=False)
+    message:
+        "Combining read counts for species {wildcards.species}"
+    script:
+        "../../../../scripts/read_module/analytics/statistics/combine_counts_per_species.py"
+
+
+# Rule: Split adapter-removed reads into merged, unmerged and unpaired reads
+# Reads only the kept fastp JSON and the trimmed count, so existing projects do not rerun fastp.
+# With adapter removal skipped there is no JSON: paired-end reads are then all unmerged.
+rule read_composition_per_species:
+    input:
+        fastp_json=lambda wc: fastp_jsons_for_species(wc.species),
+        counts=lambda wc: expand(
+            "{species}/processed/read_module/statistics/{sample}_trimmed.count",
+            sample=get_sample_ids_for_species(wc.species),
+            species=wc.species,
+        ),
+    output:
+        by_sample="{species}/results/read_module/statistics/{species}_read_composition_by_sample.csv",
+        by_individual="{species}/results/read_module/statistics/{species}_read_composition_by_individual.csv",
+    log:
+        "{species}/results/read_module/statistics/{species}_read_composition.log",
+    conda:
+        "../../../../envs/python_and_r.yaml"
+    params:
+        samples=lambda wc: get_sample_ids_for_species(wc.species),
+        paired=lambda wc: [
+            len(get_raw_reads_for_sample(wc.species, s)) == 2
+            for s in get_sample_ids_for_species(wc.species)
+        ],
+    message:
+        "Summarising read composition after adapter removal for {wildcards.species}"
+    script:
+        "../../../../scripts/read_module/analytics/statistics/read_composition.py"

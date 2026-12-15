@@ -10,7 +10,7 @@ DAG build or conda resolution, so they return in well under a second.
 Entry point: ./pastForward (project root) — a tiny shim that imports main() from here.
 
 One module per command area: run.py (snakemake invocations), monitor.py (status/abort/logs),
-discover.py (check/preview), benchmark.py, doctor.py, tools.py, and common.py for what they
+discover.py (check/preview), benchmark.py, doctor.py, install.py, tools.py, and common.py for what they
 share. This file holds only the command table, the help text built from it, and dispatch.
 
 Dispatch below is a hand-rolled `sys.argv` split rather than argparse subparsers: argparse's
@@ -19,15 +19,17 @@ on any "-"-looking token - like a genuine snakemake flag, e.g. --forceall - that
 before the parser has committed to consuming positionals. Splitting on the command name
 ourselves sidesteps that entirely.
 """
+
 import difflib
 import sys
 import textwrap
 from pathlib import Path
 
 from .benchmark import cmd_benchmark
-from .common import BOLD_GREEN, CYAN, RED, _color, _ensure_project_root
+from .common import BOLD_GREEN, CYAN, _color, _die, _ensure_project_root
 from .discover import cmd_check, cmd_preview
 from .doctor import cmd_doctor
+from .install import cmd_install
 from .monitor import cmd_abort, cmd_print_log, cmd_status
 from .run import cmd_dryrun, cmd_resume, cmd_run, cmd_touch, cmd_unlock
 from .tools import cmd_tools
@@ -46,12 +48,23 @@ def cmd_version(argv):
 # Each command: name -> (function, arguments, description). Descriptions are wrapped on print.
 SECTIONS = {
     "Set up a project": {
+        "install": (
+            cmd_install,
+            "[snakemake-args...]",
+            "Check that conda is there. Use the `pastforward` conda env, or a `snakemake` env "
+            "with a new enough Snakemake, or create `pastforward`. Then "
+            "build the conda envs of every tool the current config needs. Envs already built "
+            "are skipped. Without config/config.yaml (or --configfile) it stops after the "
+            "Snakemake step. Extra arguments (e.g. --conda-prefix) go to Snakemake.",
+        ),
         "tools": (
             cmd_tools,
             "<tool> [args...]",
             "Helper tools for setting up a project. `tools create-species <species> ...` makes "
             "a species' input folders and prints a config snippet for it. `tools link-reads "
             "-d <folder> -s <species>` symlinks a folder of reads into a species' read folder. "
+            "`tools link-reference` and `tools link-feature-library` (optional `-c <competition>`) "
+            "do the same for FASTA files. `-s` can be left out with only one species. "
             "Run `./pastForward tools` for details.",
         ),
     },
@@ -69,7 +82,11 @@ SECTIONS = {
             "Show expected output files for the current config, including skipped ones. Takes "
             "--configfile like `check`.",
         ),
-        "dryrun": (cmd_dryrun, "[snakemake-args...]", "Run `snakemake --dryrun` in the foreground."),
+        "dryrun": (
+            cmd_dryrun,
+            "[snakemake-args...]",
+            "Run `snakemake --dryrun` in the foreground.",
+        ),
     },
     "Run the pipeline": {
         "run": (
@@ -155,8 +172,12 @@ SECTIONS = {
     },
 }
 
-COMMANDS = {name: spec[0] for commands in SECTIONS.values() for name, spec in commands.items()}
-USAGE = {name: spec[1:] for commands in SECTIONS.values() for name, spec in commands.items()}
+COMMANDS = {
+    name: spec[0] for commands in SECTIONS.values() for name, spec in commands.items()
+}
+USAGE = {
+    name: spec[1:] for commands in SECTIONS.values() for name, spec in commands.items()
+}
 
 HELP_INDENT = 32
 HELP_WIDTH = 80
@@ -176,7 +197,11 @@ def _print_usage(name, args, description):
 
 
 def _print_help():
-    print(_color(CYAN, "pastForward — CLI wrapper around the pastForward Snakemake pipeline."))
+    print(
+        _color(
+            CYAN, "pastForward — CLI wrapper around the pastForward Snakemake pipeline."
+        )
+    )
     print()
     print(_color(CYAN, "Usage: ./pastForward <command> [args...]"))
     for section, commands in SECTIONS.items():
@@ -186,7 +211,10 @@ def _print_help():
             _print_usage(name, args, description)
     print()
     print("Run from a project root: the folder containing workflow/ and config/.")
-    print("Logs for `run`/`dryrun`/`touch` are written to logs/<command>_<timestamp>.log.")
+    print(
+        "Logs for `run`/`dryrun`/`touch` are written to logs/<command>_<timestamp>.log."
+    )
+    print("Set PASTFORWARD_QUIET=1 to hide the CLI's little jokes.")
 
 
 def main(argv=None):
@@ -198,8 +226,15 @@ def main(argv=None):
     func = COMMANDS.get(command)
     if func is None:
         close = difflib.get_close_matches(command, COMMANDS, n=1)
-        hint = f" Did you mean `{close[0]}`?" if close else " Run ./pastForward --help for the list."
-        sys.exit(_color(RED, f"pastForward: unknown command '{command}'.{hint}"))
+        hint = (
+            f" Did you mean `{close[0]}`?"
+            if close
+            else " Run ./pastForward --help for the list."
+        )
+        _die(
+            f"pastForward: unknown command '{command}'.{hint}",
+            quip="typo" if close else None,
+        )
     # `--help` after a command shows that command's entry. Without this it would reach the
     # command itself: `run --help` failed on the missing --cores, `check --help` on the argument.
     # `tools` prints its own, longer help.

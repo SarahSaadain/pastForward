@@ -20,6 +20,9 @@ from scripts.version import __version__
 # import species data-location symlink/lock setup from workflow/scripts/species_paths.py
 from scripts.species_paths import setup_species_data_locations
 
+# import index compression (unpack at load, compress at end of run) from workflow/scripts/index_compression.py
+from scripts.index_compression import restore_indexes
+
 # import deprecated-config-key handling from workflow/scripts/config_compat.py
 from scripts.config_compat import apply_config_key_aliases
 
@@ -47,8 +50,11 @@ envvars:
 # =================================================================================================
 #     Snakemake Version Check
 # =================================================================================================
-# Ensure the minimum required Snakemake version is available for compatibility
-snakemake.utils.min_version("9.26.1")
+# Ensure the minimum required Snakemake version is available for compatibility.
+# Skipped for `--lint`: it runs no jobs, and the Snakemake workflow catalog lints every
+# clone with its own pinned (older) Snakemake, which would otherwise fail at parse time.
+if "--lint" not in sys.argv:
+    snakemake.utils.min_version("9.26.1")
 
 
 # =================================================================================================
@@ -69,6 +75,12 @@ if os.path.exists("config/config.yaml"):
 # config, so every read site only has to know the current key. Runs unconditionally
 # (subprocess Snakemake runs re-read the config file too, so they need it as well).
 apply_config_key_aliases(config)
+
+# Reject unknown keys, wrong types and invalid values (workflow/schemas/config.schema.yaml),
+# so a typo like `exectue: false` stops the run instead of being silently ignored.
+from scripts.config_schema import validate_config
+
+validate_config(config)
 
 
 # =================================================================================================
@@ -110,17 +122,16 @@ if workflow.exec_mode != ExecMode.SUBPROCESS:
     print(PASTFORWARD_BANNER, file=sys.stderr)
 
     # Resolve optional per-species data-location overrides (species_dir, reads_dir, ...) into
-    # symlinks at the conventional locations, and acquire the cross-project collision lock for
-    # any processed_dir/results_dir override, before anything else (including file_manager.py's
+    # symlinks at the conventional locations, before anything else (including file_manager.py's
     # folder discovery) touches a species path. A subprocess spawned by a parent Snakemake
-    # process shares the parent's already-set-up filesystem state and lock, so it must not redo
-    # this - re-acquiring here would see the parent's own live lock and fail.
-    # dry_run is passed through so the lock (but not the symlinks) is skipped on --dryrun - see
-    # setup_species_data_locations's docstring in species_paths.py for why.
-    _pastforward_dryrun = getattr(
-        getattr(workflow, "output_settings", None), "dryrun", False
-    )
-    setup_species_data_locations(config, dry_run=_pastforward_dryrun)
+    # process shares the parent's already-set-up filesystem state, so it must not redo this.
+    # The cross-project lock is taken later, in onstart: (see workflow/Snakefile).
+    setup_species_data_locations(config)
+
+    # Stand in for mapping indexes that only exist as .gz with placeholders (archive mtime), so
+    # finished individuals are not remapped. onstart: unpacks the ones a job reads. Not on --lint.
+    if "--lint" not in sys.argv:
+        restore_indexes(config)
 
     pastForward_version = __version__
 
@@ -151,29 +162,11 @@ if workflow.exec_mode != ExecMode.SUBPROCESS:
         pass
 
     pltfrm = f"{platform.platform()}; {platform.version()}"
+    # Linux distro name (platform.linux_distribution() was removed in Python 3.8).
+    # macOS has no os-release file, and platform.platform() already has its version.
     try:
-        ld = platform.linux_distribution()
-        if len(ld):
-            pltfrm = f"{pltfrm}; {ld}"
-        del ld
-    except:
-        pass
-
-    try:
-
-        def merge_osx_tuple(x, bases=(tuple, list)):
-            for e in x:
-                if type(e) in bases:
-                    for e in merge_osx_tuple(e, bases):
-                        yield e
-                else:
-                    yield e
-
-        mv = " ".join(merge_osx_tuple(platform.mac_ver()))
-        if not mv.isspace():
-            pltfrm = f"{pltfrm}; {mv}"
-        del mv, merge_osx_tuple
-    except:
+        pltfrm = f"{pltfrm}; {platform.freedesktop_os_release()['PRETTY_NAME']}"
+    except (OSError, KeyError):
         pass
 
     username = pwd.getpwuid(os.getuid())[0]

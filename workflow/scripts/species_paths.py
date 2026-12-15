@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import socket
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -28,24 +29,24 @@ logger = logging.getLogger(__name__)
 # Category -> conventional path, relative to a species root (either "<project_root>/<species>"
 # or a configured "species_dir").
 CATEGORY_RELPATHS = {
-    "reads":           "input/read_module",
-    "reference":       "input/reference_module",
-    "scg":             "input/reveal_module/scg",
+    "reads": "input/read_module",
+    "reference": "input/reference_module",
+    "scg": "input/reveal_module/scg",
     "feature_library": "input/reveal_module/feature_library",
-    "competition":     "input/reveal_module/competition",
-    "processed":       "processed",
-    "results":         "results",
+    "competition": "input/reveal_module/competition",
+    "processed": "processed",
+    "results": "results",
 }
 
 # Category -> the species.<key>.<...> config key that can override it explicitly.
 CATEGORY_CONFIG_KEYS = {
-    "reads":           "reads_dir",
-    "reference":       "reference_dir",
-    "scg":             "scg_dir",
+    "reads": "reads_dir",
+    "reference": "reference_dir",
+    "scg": "scg_dir",
     "feature_library": "feature_library_dir",
-    "competition":     "competition_dir",
-    "processed":       "processed_dir",
-    "results":         "results_dir",
+    "competition": "competition_dir",
+    "processed": "processed_dir",
+    "results": "results_dir",
 }
 
 # The two categories that are written to during a run, and therefore need the cross-project
@@ -91,7 +92,9 @@ def _resolve_category_target(config: dict, species: str, category: str) -> str |
 # os.unlink() — never a recursive delete (rm -rf on a symlink-with-trailing-slash can wipe out
 # the *target's* contents on some systems). No teardown logic exists yet; this function itself
 # never removes anything (see step 1/2 below) — this note is for future code that might.
-def _ensure_symlink(link_path: Path, target_abspath: str, *, species: str, category: str) -> None:
+def _ensure_symlink(
+    link_path: Path, target_abspath: str, *, species: str, category: str
+) -> None:
     # 1. Idempotency / conflict check for an existing symlink.
     if link_path.is_symlink():
         current_target = os.readlink(link_path)
@@ -171,7 +174,10 @@ def _read_lock(lock_path: Path) -> dict | None:
         return None
 
 
-def _pid_alive(pid: int) -> bool:
+def _pid_alive(pid) -> bool:
+    # pid <= 0 would make os.kill signal a process group; a missing/garbled lock pid is not alive.
+    if not isinstance(pid, int) or pid <= 0:
+        return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -181,6 +187,22 @@ def _pid_alive(pid: int) -> bool:
         return True
     except OSError:
         return False
+    return True
+
+
+# An empty/garbled lock younger than this may be a racing run between its exclusive create and
+# its write; older ones are left over from a crash and count as stale.
+_PARTIAL_LOCK_GRACE_SECONDS = 30
+
+
+# Create the lock file only if it does not exist yet (atomic O_EXCL). False if it already exists.
+def _create_lock_exclusive(lock_path: Path, identity: dict) -> bool:
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(identity, indent=2))
     return True
 
 
@@ -194,10 +216,38 @@ def _acquire_project_lock(target_dir: str, species: str, category: str) -> None:
 
     lock_path = _lock_file_path(target_dir)
     my_identity = _current_identity()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
 
-    existing = _read_lock(lock_path)
-    if existing is not None:
-        if existing.get("hostname") != my_identity["hostname"]:
+    def held_elsewhere(existing: dict) -> CrossProjectLockError:
+        return CrossProjectLockError(
+            f"'{category}' for species '{species}' resolves to {target_dir}, which is "
+            f"already locked by another pastForward run: project "
+            f"{existing.get('working_directory')}, pid {existing.get('pid')}, started "
+            f"{existing.get('start_timestamp')}. Wait for that run to finish, or if it "
+            f"crashed without cleaning up, remove {lock_path} manually."
+        )
+
+    # Two attempts: a stale (or vanished) lock gets exactly one retry of the exclusive create.
+    for attempt in range(2):
+        if _create_lock_exclusive(lock_path, my_identity):
+            _ACQUIRED_LOCKS[target_dir] = my_identity
+            logger.debug(
+                f"[species_paths] Acquired lock {lock_path} for '{category}' of species '{species}'."
+            )
+            return
+
+        existing = _read_lock(lock_path)
+        if existing is None:
+            try:
+                age = time.time() - lock_path.stat().st_mtime
+            except FileNotFoundError:
+                continue  # removed between our create and our read: try the create again
+            if age < _PARTIAL_LOCK_GRACE_SECONDS:
+                raise held_elsewhere(
+                    {}
+                )  # probably a racing run between create and write
+
+        if existing is not None and existing.get("hostname") != my_identity["hostname"]:
             raise CrossProjectLockError(
                 f"'{category}' for species '{species}' resolves to {target_dir}, which is "
                 f"locked by pastForward on a different host ({existing.get('hostname')}, pid "
@@ -207,30 +257,26 @@ def _acquire_project_lock(target_dir: str, species: str, category: str) -> None:
                 f"re-running."
             )
 
-        if _pid_alive(existing.get("pid")):
-            raise CrossProjectLockError(
-                f"'{category}' for species '{species}' resolves to {target_dir}, which is "
-                f"already locked by another pastForward run: project "
-                f"{existing.get('working_directory')}, pid {existing.get('pid')}, started "
-                f"{existing.get('start_timestamp')}. Wait for that run to finish, or if it "
-                f"crashed without cleaning up, remove {lock_path} manually."
-            )
+        # On the second attempt another run won the create after we removed the stale lock.
+        if attempt == 1 or (existing is not None and _pid_alive(existing.get("pid"))):
+            raise held_elsewhere(existing or {})
 
         logger.warning(
             f"[species_paths] Found a stale pastForward lock at {lock_path} (pid "
-            f"{existing.get('pid')} is no longer running on this host) — taking it over."
+            f"{(existing or {}).get('pid')} is no longer running on this host) — taking it over."
         )
+        # shortcut: the re-read narrows but does not close the window in which a racing run
+        # replaces the stale lock right before our unlink; fine for leftovers of crashed runs.
+        if _read_lock(lock_path) == existing:
+            lock_path.unlink(missing_ok=True)
 
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    lock_path.write_text(json.dumps(my_identity, indent=2))
-    _ACQUIRED_LOCKS[target_dir] = my_identity
-    logger.debug(f"[species_paths] Acquired lock {lock_path} for '{category}' of species '{species}'.")
+    raise held_elsewhere({})
 
 
 # -----------------------------------------------------------------------------------------------
 # Release every cross-project lock this run acquired. Called from onsuccess:/onerror: in
 # workflow/Snakefile. Safe to call when nothing was acquired (e.g. no processed_dir/results_dir
-# overrides configured, or a dry run).
+# overrides configured).
 def release_pastforward_locks() -> None:
     for target_dir, identity in list(_ACQUIRED_LOCKS.items()):
         lock_path = _lock_file_path(target_dir)
@@ -250,28 +296,43 @@ def release_pastforward_locks() -> None:
 
 
 # -----------------------------------------------------------------------------------------------
-# Entry point: for every species (that isn't execute: false) and every data-location category,
-# set up the configured symlink (if any) and, for processed/results, acquire the cross-project
-# lock. Categories with nothing configured are skipped entirely - not "run but no-op".
-#
-# dry_run=True (pass workflow.output_settings.dryrun from initialize.smk) skips lock acquisition:
-# Snakemake never calls onsuccess:/onerror: for a --dryrun (see Workflow.execute in
-# snakemake/workflow.py - both are gated on `not self.dryrun`), so a lock acquired during a dry
-# run would never be released by this run and would just leak, forcing every subsequent
-# invocation to detect it as stale and take it over. Dry runs don't write to processed/results
-# anyway, so there's nothing to protect. Symlinks are still set up unconditionally - the dry run
-# needs them to resolve the DAG (input/reference discovery) correctly.
-def setup_species_data_locations(config: dict, dry_run: bool = False) -> None:
+# Entry point, called at workflow load: for every species (that isn't execute: false) and every
+# data-location category, set up the configured symlink (if any). Categories with nothing
+# configured are skipped entirely - not "run but no-op". Takes no lock: every snakemake call
+# (--dryrun, --lint, --unlock, --conda-create-envs-only, ...) loads the workflow, but only real
+# runs fire the onsuccess:/onerror: hooks that release it. See acquire_pastforward_locks.
+def setup_species_data_locations(config: dict) -> None:
+    for species, category, target in _configured_targets(config):
+        _ensure_symlink(
+            Path(species) / CATEGORY_RELPATHS[category],
+            target,
+            species=species,
+            category=category,
+        )
+
+
+# -----------------------------------------------------------------------------------------------
+# Take the cross-project lock for every processed_dir/results_dir override. Called from onstart:
+# in workflow/Snakefile, which Snakemake fires only for real runs (not --dryrun, --lint, --unlock,
+# --conda-create-envs-only or spawned job subprocesses), exactly the runs whose onsuccess:/
+# onerror: release it. If one lock is held elsewhere, the locks already taken are released before
+# re-raising: onerror: does not fire for an exception in onstart:.
+def acquire_pastforward_locks(config: dict) -> None:
+    try:
+        for species, category, target in _configured_targets(config):
+            if category in WRITE_CATEGORIES:
+                _acquire_project_lock(target, species, category)
+    except BaseException:
+        # onerror: does not fire for an exception in onstart:, so undo any lock already taken.
+        release_pastforward_locks()
+        raise
+
+
+def _configured_targets(config: dict):
     for species, sp_cfg in (config.get("species", {}) or {}).items():
         if not (sp_cfg or {}).get("execute", True):
             continue
-
-        for category, relpath in CATEGORY_RELPATHS.items():
+        for category in CATEGORY_RELPATHS:
             target = _resolve_category_target(config, species, category)
-            if target is None:
-                continue
-
-            _ensure_symlink(Path(species) / relpath, target, species=species, category=category)
-
-            if category in WRITE_CATEGORIES and not dry_run:
-                _acquire_project_lock(target, species, category)
+            if target is not None:
+                yield species, category, target
