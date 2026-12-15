@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-15
+
 ### New Features
 
 - **New mappers**: `mapper` also takes `bwa-mem3`, `bwa-mem`, `minibwa`, `bowtie` and `bowtie2`, for the reference mapping, the SCG selector and the feature-library mapping. bwa-mem3 is a faster successor of bwa-mem2 with the same alignments (`--compat=bwa-mem2` in `mapper_extra_params` gives exact legacy output). minibwa is the successor of bwa-mem for short reads, about twice as fast as bwa-mem2, with different alignments. bwa-mem shares the bwa-aln index. bowtie suits reads under about 50 bp, bowtie2 longer ones. The FAQ, `docs/process_overview.md` and the config designer suggest a mapper by read length.
