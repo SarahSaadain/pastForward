@@ -9,6 +9,7 @@ doi: 10.5281/zenodo.22132682
 authors:
   - family-names: Saadain
     given-names: Sarah
+    orcid: "https://orcid.org/0000-0001-7517-9103"
   - family-names: Kapun
     given-names: Martin
   - family-names: Kofler
@@ -22,6 +23,7 @@ preferred-citation:
   authors:
     - family-names: Saadain
       given-names: Sarah
+      orcid: "https://orcid.org/0000-0001-7517-9103"
     - family-names: Kapun
       given-names: Martin
     - family-names: Kofler

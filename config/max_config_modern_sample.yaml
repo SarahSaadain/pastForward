@@ -360,7 +360,7 @@ pipeline:
 
     #settings:
       # Where to get the REVEAL toolkit from (Default: "conda"). Options:
-      #   "conda"           -- the bioconda package reveal-tools=1.* (default)
+      #   "conda"           -- the bioconda package reveal-tools>=1.2.0,<2 (default)
       #   "latest_release"  -- always side-load the newest tagged release from
       #                        https://github.com/SarahSaadain/REVEAL (unpinned by design)
       #   "dev"             -- [experimental] side-load the tip of REVEAL's "develop" branch.
@@ -464,7 +464,7 @@ pipeline:
       settings:
         # Distance from sequence ends excluded from normalization (Default: 100)
         end_distance: 100
-        # Exclude the most extreme coverage quantiles for normalization (Default: 25)
+        # Ignored since REVEAL 1.2.0 (factor = median of 250 bp window medians); kept so old configs run (Default: 25)
         exclude_quantile: 25
         # When an individual's SCG coverage is too low to normalize, exclude that
         # individual instead of failing the whole species-level comparison/plot.
