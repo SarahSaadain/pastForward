@@ -230,7 +230,7 @@ Place feature libraries in `{species}/input/reveal_module/feature_library/` and,
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `settings.version_source` | `conda` | Where to get the REVEAL toolkit. `conda` takes REVEAL from the bioconda package `reveal-tools=1.*` (`reveal.yaml`). `latest_release` side-loads the newest tagged release from [SarahSaadain/REVEAL](https://github.com/SarahSaadain/REVEAL) instead (`reveal_git_release.yaml`). `dev` **(experimental)** side-loads the tip of REVEAL's `develop` branch, unreleased and untested (`reveal_git_development.yaml`). Each value has its own conda env, so switching it builds or reuses that env automatically. Picking up a newer release/commit on an already-built unpinned `latest_release`/`dev` env still needs a manual rebuild, see [FAQ.md](FAQ.md). |
+| `settings.version_source` | `conda` | Where to get the REVEAL toolkit. `conda` takes REVEAL from the bioconda package `reveal-tools>=1.2.0,<2` (`reveal.yaml`). `latest_release` side-loads the newest tagged release from [SarahSaadain/REVEAL](https://github.com/SarahSaadain/REVEAL) instead (`reveal_git_release.yaml`). `dev` **(experimental)** side-loads the tip of REVEAL's `develop` branch, unreleased and untested (`reveal_git_development.yaml`). Each value has its own conda env, so switching it builds or reuses that env automatically. Picking up a newer release/commit on an already-built unpinned `latest_release`/`dev` env still needs a manual rebuild, see [FAQ.md](FAQ.md). |
 
 #### `scg_selector`
 
@@ -299,7 +299,7 @@ Competition sequences are internally suffixed with `_comp` to distinguish them f
 | `sequence_overview.settings.minimum_frequency_indel` | `0.01` | Minimum allele frequency (0 to 1) for an indel call. |
 | `sequence_overview.settings.gc_correction` | `true` | Correct each sample's GC bias in the coverage: `bam2so --gc-model-in` weights each read by the sample's GC model. Rule `fit_gc_model` fits the model with `REVEAL gcmodel` on the reads of all BUSCO SCG candidates (`scg/reads_mapped/{individual}_scg_library.sorted.bam`), into `{species}/processed/reveal_module/scg/gc_model/{individual}_gcmodel.tsv`. That needs the SCG selector to pick the SCGs. The candidates span a wider GC range than the top SCGs, so AT-rich features are covered too. Individuals without a model run uncorrected, with a warning. Needs REVEAL with `gcmodel` (>= 1.2.0). |
 | `normalization.settings.end_distance` | `100` | Number of positions from each end of a sequence excluded when computing the normalisation factor, to avoid edge-coverage artefacts. |
-| `normalization.settings.exclude_quantile` | `25` | Percentile used to exclude the most extreme coverage values from normalisation (excludes both the top and bottom tail). |
+| `normalization.settings.exclude_quantile` | `25` | Ignored since REVEAL 1.2.0, which takes the normalisation factor as the median of 250 bp window medians. Still passed as `--exclude-quantile` so old configs run. |
 | `normalization.settings.skip_low_coverage_individuals` | `true` | When an individual's SCG coverage is too low for REVEAL to compute a normalisation factor, exclude that individual from normalised outputs and species-level comparisons/plots instead of failing them. Excluded individuals are listed, with the reason, in `{species}_{feature_library}_excluded_individuals.tsv`. Set `false` to make a low-coverage individual fail its rule and the whole species-level REVEAL comparison. |
 
 ### Stage: `summary_module`
